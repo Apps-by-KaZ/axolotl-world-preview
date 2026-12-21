@@ -145,7 +145,7 @@ function buildClosedExpansionDoor(
 ): THREE.Group {
   const root = new THREE.Group();
 
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, roughness: 0.42 });
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0xe9d7c0, roughness: 0.5 });
   const doorMat = new THREE.MeshPhysicalMaterial({ color: doorColor, roughness: 0.42, clearcoat: 0.22 });
   const brassMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.2, metalness: 0.85 });
 
@@ -298,10 +298,10 @@ export function buildWorld(): WorldRefs {
   // ========================================================
   // 2. PBR TEXTURED FLOORS (Ceramic Tiles + Wood Planks with Bump!)
   // ========================================================
-  const bathTiles = makeCeramicTileTextures("#e0f7fa", "#bae6fd");
-  const diningWood = makeWoodPlankTextures("#f6cf8a", "#ecc072", "#b45309");
-  const bedWood = makeWoodPlankTextures("#e9dff9", "#dfd2f7", "#7c3aed");
-  const playWood = makeWoodPlankTextures("#d6f7e3", "#c3f0d4", "#059669");
+  const bathTiles = makeCeramicTileTextures("#bcdde2", "#a3c9d6");
+  const diningWood = makeWoodPlankTextures("#d9ae74", "#cc9e62", "#8a4a1c");
+  const bedWood = makeWoodPlankTextures("#cdbfe0", "#c1b2d8", "#6a4a9a");
+  const playWood = makeWoodPlankTextures("#bcd9c2", "#aecfb5", "#3f7a58");
 
   const makeFloor = (roomId: RoomId, mat: THREE.Material, cx: number, cz: number) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(4.88, 0.08, 4.88), mat);
@@ -340,7 +340,7 @@ export function buildWorld(): WorldRefs {
   // ========================================================
   // 3. ARCHITECTURAL WALLS WITH WALLPAPER, BASEBOARDS & MOLDING
   // ========================================================
-  const creamTrimMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.42 });
+  const creamTrimMat = new THREE.MeshStandardMaterial({ color: 0xe8d6c2, roughness: 0.55 });
   const waveWallMat = new THREE.MeshStandardMaterial({ map: makeWallpaperTexture("waves"), roughness: 0.72 });
   const wainscotWallMat = new THREE.MeshStandardMaterial({ map: makeWallpaperTexture("wainscot"), roughness: 0.72 });
   const starWallMat = new THREE.MeshStandardMaterial({ map: makeWallpaperTexture("stars"), roughness: 0.74 });
@@ -453,11 +453,11 @@ export function buildWorld(): WorldRefs {
   addContactShadow(bathGroup, -0.65, -1.05, 2.4, 1.55, shadowTex);
 
   const porcelainMat = new THREE.MeshPhysicalMaterial({
-    color: 0xffffff,
-    roughness: 0.14,
-    clearcoat: 0.9,
+    color: 0xf1e6dc,
+    roughness: 0.2,
+    clearcoat: 0.7,
     clearcoatRoughness: 0.1,
-    envMapIntensity: 1.2
+    envMapIntensity: 0.6
   });
   // Rounded capsule-like tub body using stretched cylinder + rounded rim
   const tubBase = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.66, 0.66, 32), porcelainMat);
@@ -730,7 +730,7 @@ export function buildWorld(): WorldRefs {
 
   const mattress = new THREE.Mesh(
     new THREE.BoxGeometry(1.66, 0.24, 1.84),
-    new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.85, sheen: 0.3 })
+    new THREE.MeshPhysicalMaterial({ color: 0xeee2d8, roughness: 0.85, sheen: 0.3 })
   );
   mattress.position.y = 0.45;
   mattress.userData.interact = "bed";
@@ -787,7 +787,7 @@ export function buildWorld(): WorldRefs {
   lampShade.position.set(1.42, 0.94, -1.65);
   bedRoomGroup.add(lampShade);
 
-  const bedsideLampLight = new THREE.PointLight(0xffcf70, 0.35, 7.2);
+  const bedsideLampLight = new THREE.PointLight(0xffb44d, 0.35, 7.2);
   bedsideLampLight.position.set(-2.45 + 1.42, 1.18, -2.45 - 1.65);
   root.add(bedsideLampLight);
 

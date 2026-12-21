@@ -4,6 +4,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import type { CameraMode, GameStateData, RoomId, TimeOfDay } from "../state/GameState";
 import { AxolotlModel, EggModel } from "./AxolotlModel";
 import { buildWorld, ROOM_META, type DoorId, type WorldRefs } from "./WorldBuilder";
+import { addSoftContours } from "./Contours";
 import { EffectsManager, type FoodType } from "./EffectsManager";
 
 export interface SceneCallbacks {
@@ -102,7 +103,7 @@ export class SceneController {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.06;
+    this.renderer.toneMappingExposure = 0.88;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -113,7 +114,7 @@ export class SceneController {
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environment = envTex;
-    this.scene.environmentIntensity = 0.65;
+    this.scene.environmentIntensity = 0.42;
     pmrem.dispose();
 
     this.camera = new THREE.PerspectiveCamera(43, window.innerWidth / window.innerHeight, 0.1, 120);
@@ -135,10 +136,10 @@ export class SceneController {
     });
 
     // Soft Studio + Warm Sunlight Rig
-    this.hemiLight = new THREE.HemisphereLight(0xfffbeb, 0xfbcfe8, 0.92);
+    this.hemiLight = new THREE.HemisphereLight(0xfff1dc, 0xd8b4c8, 0.62);
     this.scene.add(this.hemiLight);
 
-    this.dirLight = new THREE.DirectionalLight(0xfff7ed, 1.38);
+    this.dirLight = new THREE.DirectionalLight(0xffe8cc, 1.05);
     this.dirLight.position.set(7.5, 13.0, 8.5);
     this.dirLight.castShadow = true;
     this.dirLight.shadow.mapSize.set(2048, 2048);
@@ -152,19 +153,22 @@ export class SceneController {
     this.dirLight.shadow.bias = -0.0004;
     this.scene.add(this.dirLight);
 
-    this.fillLight = new THREE.DirectionalLight(0xbae6fd, 0.48);
+    this.fillLight = new THREE.DirectionalLight(0xb8c8e8, 0.3);
     this.fillLight.position.set(-8, 6, -6);
     this.scene.add(this.fillLight);
 
     this.world = buildWorld();
     this.scene.add(this.world.root);
+    addSoftContours(this.world.root);
 
     this.egg = new EggModel();
     this.egg.group.position.set(-2.3, 0.04, 3.0);
+    addSoftContours(this.egg.group);
     this.scene.add(this.egg.group);
 
     this.axolotl = new AxolotlModel();
     this.axolotl.root.position.copy(this.axoPos);
+    addSoftContours(this.axolotl.root);
     this.scene.add(this.axolotl.root);
 
     this.effects = new EffectsManager();
@@ -529,11 +533,14 @@ export class SceneController {
     this.nightMix += (this.targetNightMix - this.nightMix) * Math.min(1, dt * 2.5);
     (this.world.nightSkyMesh.material as THREE.MeshBasicMaterial).opacity = this.nightMix;
 
-    this.dirLight.intensity = THREE.MathUtils.lerp(1.38, 0.4, this.nightMix);
-    this.dirLight.color.setHex(this.nightMix > 0.5 ? 0xa5b4fc : 0xfff7ed);
-    this.hemiLight.intensity = THREE.MathUtils.lerp(0.92, 0.22, this.nightMix);
-    this.scene.environmentIntensity = THREE.MathUtils.lerp(0.65, 0.1, this.nightMix);
-    this.world.bedsideLampLight.intensity = THREE.MathUtils.lerp(0.3, 3.4, this.nightMix);
+    this.dirLight.intensity = THREE.MathUtils.lerp(1.05, 0.22, this.nightMix);
+    this.dirLight.color.setHex(this.nightMix > 0.5 ? 0x8b7fd6 : 0xffe8cc);
+    this.hemiLight.color.setHex(this.nightMix > 0.5 ? 0x9a8ad8 : 0xfff1dc);
+    this.hemiLight.groundColor.setHex(this.nightMix > 0.5 ? 0x3b2a5c : 0xd8b4c8);
+    this.renderer.toneMappingExposure = THREE.MathUtils.lerp(0.88, 0.8, this.nightMix);
+    this.hemiLight.intensity = THREE.MathUtils.lerp(0.62, 0.3, this.nightMix);
+    this.scene.environmentIntensity = THREE.MathUtils.lerp(0.42, 0.12, this.nightMix);
+    this.world.bedsideLampLight.intensity = THREE.MathUtils.lerp(0.3, 4.2, this.nightMix);
     this.world.bedsideLampBulbMat.emissiveIntensity = THREE.MathUtils.lerp(0.25, 1.45, this.nightMix);
 
     this.world.sunGroup.visible = this.nightMix < 0.65;

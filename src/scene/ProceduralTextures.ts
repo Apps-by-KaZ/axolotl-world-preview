@@ -67,7 +67,7 @@ export function makeWoodPlankTextures(c1: string, c2: string, grain: string): PB
   return { map, bumpMap };
 }
 
-export function makeCeramicTileTextures(c1: string, c2: string, grout = "#d8f3f7"): PBRTexPair {
+export function makeCeramicTileTextures(c1: string, c2: string, grout = "#b9d6dc"): PBRTexPair {
   const size = 512;
   const colCanvas = document.createElement("canvas");
   colCanvas.width = colCanvas.height = size;
@@ -135,8 +135,8 @@ export function makeWallpaperTexture(style: "waves" | "wainscot" | "stars" | "do
 
   if (style === "waves") {
     const g = ctx.createLinearGradient(0, 0, 0, size);
-    g.addColorStop(0, "#ecfeff");
-    g.addColorStop(1, "#cffafe");
+    g.addColorStop(0, "#cfe6ea");
+    g.addColorStop(1, "#b6d8de");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, size, size);
     ctx.strokeStyle = "rgba(56, 189, 248, 0.22)";
@@ -151,13 +151,13 @@ export function makeWallpaperTexture(style: "waves" | "wainscot" | "stars" | "do
       ctx.stroke();
     }
   } else if (style === "wainscot") {
-    ctx.fillStyle = "#fffbeb";
+    ctx.fillStyle = "#f1dfc0";
     ctx.fillRect(0, 0, size, size);
-    ctx.fillStyle = "rgba(251, 191, 36, 0.14)";
+    ctx.fillStyle = "rgba(217, 140, 60, 0.16)";
     for (let x = 0; x < size; x += 48) {
       ctx.fillRect(x, 0, 22, size);
     }
-    ctx.fillStyle = "#fef3c7";
+    ctx.fillStyle = "#e8cfa4";
     ctx.fillRect(0, size * 0.62, size, size * 0.38);
     ctx.fillStyle = "#f59e0b";
     ctx.globalAlpha = 0.25;
@@ -165,8 +165,8 @@ export function makeWallpaperTexture(style: "waves" | "wainscot" | "stars" | "do
     ctx.globalAlpha = 1;
   } else if (style === "stars") {
     const g = ctx.createLinearGradient(0, 0, 0, size);
-    g.addColorStop(0, "#f5f3ff");
-    g.addColorStop(1, "#ede9fe");
+    g.addColorStop(0, "#ddd2ee");
+    g.addColorStop(1, "#cfc0e6");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, size, size);
     ctx.fillStyle = "rgba(167, 139, 250, 0.28)";
@@ -179,7 +179,7 @@ export function makeWallpaperTexture(style: "waves" | "wainscot" | "stars" | "do
       ctx.fill();
     }
   } else {
-    ctx.fillStyle = "#f0fdf4";
+    ctx.fillStyle = "#d4e8d4";
     ctx.fillRect(0, 0, size, size);
     const cols = ["rgba(244,114,182,0.22)", "rgba(56,189,248,0.22)", "rgba(250,204,21,0.26)"];
     for (let y = 32; y < size; y += 64) {
@@ -317,16 +317,16 @@ export function makeSkyGradientTexture(isNight: boolean): THREE.CanvasTexture {
   const ctx = c.getContext("2d")!;
   const g = ctx.createLinearGradient(0, 0, 0, 512);
   if (!isNight) {
-    g.addColorStop(0.0, "#60b8ff");
-    g.addColorStop(0.35, "#a5e1ff");
-    g.addColorStop(0.62, "#ffe5f1");
-    g.addColorStop(0.82, "#fff5d6");
-    g.addColorStop(1.0, "#e0f2fe");
+    g.addColorStop(0.0, "#6f9fd0");
+    g.addColorStop(0.35, "#9ec4e2");
+    g.addColorStop(0.62, "#e6c4d4");
+    g.addColorStop(0.82, "#ecd7b8");
+    g.addColorStop(1.0, "#b8cde0");
   } else {
-    g.addColorStop(0.0, "#0b1033");
-    g.addColorStop(0.38, "#1e1b5e");
-    g.addColorStop(0.68, "#3b237a");
-    g.addColorStop(0.88, "#4c2c85");
+    g.addColorStop(0.0, "#141433");
+    g.addColorStop(0.38, "#2a2460");
+    g.addColorStop(0.68, "#4a3478");
+    g.addColorStop(0.88, "#6a4a88");
     g.addColorStop(1.0, "#17183b");
   }
   ctx.fillStyle = g;
@@ -342,8 +342,8 @@ export function makeSoftShadowTexture(): THREE.CanvasTexture {
   c.width = c.height = size;
   const ctx = c.getContext("2d")!;
   const g = ctx.createRadialGradient(64, 64, 8, 64, 64, 60);
-  g.addColorStop(0, "rgba(45, 22, 72, 0.32)");
-  g.addColorStop(0.6, "rgba(45, 22, 72, 0.12)");
+  g.addColorStop(0, "rgba(60, 30, 70, 0.45)");
+  g.addColorStop(0.6, "rgba(60, 30, 70, 0.18)");
   g.addColorStop(1, "rgba(45, 22, 72, 0)");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, size, size);
