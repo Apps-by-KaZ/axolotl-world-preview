@@ -11,6 +11,8 @@ import {
 import type { AudioManager } from "../audio/AudioManager";
 import type { SceneController } from "../scene/SceneController";
 import type { FoodType } from "../scene/EffectsManager";
+import type { DoorId } from "../scene/WorldBuilder";
+import { renderIcon3D, renderPointingHandSvg, type Icon3DKey } from "./Icons3D";
 
 type ModalKind =
   | null
@@ -37,7 +39,10 @@ export class AppUI {
   private toastTimer = 0;
   private postcardDataUrl = "";
 
-  // Math Parental Gate state
+  private tourStep: number | null = null;
+  private hintPos: { x: number; y: number } | null = null;
+  private hintCycle = 0;
+
   private gateA = 6;
   private gateB = 4;
   private gateError = false;
@@ -49,7 +54,27 @@ export class AppUI {
     this.scene = scene;
     this.audio = audio;
 
+    window.addEventListener("pointerdown", this.onGlobalPointerDown, { capture: true });
+
     this.store.subscribe(() => this.render());
+    this.render();
+  }
+
+  private onGlobalPointerDown = (ev: PointerEvent): void => {
+    if (!this.hintPos) return;
+    const target = ev.target as HTMLElement | null;
+    if (target?.closest("[data-hint-btn]")) return;
+    this.hintPos = null;
+    this.render();
+  };
+
+  setTourStep(step: number | null): void {
+    this.tourStep = step;
+    if (step !== null) {
+      this.audio.playTourChime(step);
+    } else {
+      this.store.markIntroSeen();
+    }
     this.render();
   }
 
@@ -91,6 +116,15 @@ export class AppUI {
 
   handleObjectInteract(tag: string): void {
     const s = this.store.get();
+    const tr = t(s.lang);
+
+    if (tag === "door_pool" || tag === "door_garden" || tag === "door_balcony" || tag === "door_playground") {
+      this.scene.triggerDoorKnock(tag as DoorId);
+      this.audio.playVoice("door_locked");
+      this.showToast(tr.doors[tag], 2800);
+      return;
+    }
+
     if (tag === "egg") {
       this.handleEggTap();
       return;
@@ -113,10 +147,60 @@ export class AppUI {
       this.audio.playCarVroom();
       this.scene.performToyCar();
       this.store.addReward(4, 2, { happiness: 6 });
-      this.showToast(t(s.lang).speech.car);
+      this.showToast(tr.speech.car);
     } else if (tag === "axolotl") {
       this.doAction("hug");
     }
+  }
+
+  triggerVisualHint(): void {
+    const s = this.store.get();
+    this.audio.playHintChime();
+    this.modal = null;
+
+    if (s.stage === 0) {
+      this.hintPos = this.scene.getWorldScreenPos("egg");
+      this.render();
+      return;
+    }
+
+    const pointAtSelector = (sel: string): boolean => {
+      const el = this.root.querySelector<HTMLElement>(sel);
+      if (!el) return false;
+      const r = el.getBoundingClientRect();
+      this.hintPos = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      return true;
+    };
+
+    const lowest = this.store.getLowestNeed();
+    if (lowest.value < 86) {
+      if (lowest.key === "cleanliness") {
+        if (s.activeRoom !== "bathroom") pointAtSelector('[data-room="bathroom"]');
+        else pointAtSelector('[data-action="soap"]');
+      } else if (lowest.key === "hunger") {
+        if (s.activeRoom !== "dining") pointAtSelector('[data-room="dining"]');
+        else pointAtSelector('[data-action="melon"]');
+      } else if (lowest.key === "energy") {
+        if (s.activeRoom !== "bedroom") pointAtSelector('[data-room="bedroom"]');
+        else pointAtSelector(s.timeOfDay === "night" ? '[data-action="morning"]' : '[data-action="night"]');
+      } else {
+        if (s.activeRoom !== "playroom") pointAtSelector('[data-room="playroom"]');
+        else pointAtSelector('[data-action="music"]');
+      }
+      this.render();
+      return;
+    }
+
+    const mod = this.hintCycle % 3;
+    this.hintCycle += 1;
+    if (mod === 0) {
+      pointAtSelector('[data-open-modal="school"]');
+    } else if (mod === 1) {
+      pointAtSelector('[data-open-modal="wardrobe"]');
+    } else {
+      this.hintPos = this.scene.getWorldScreenPos("floor");
+    }
+    this.render();
   }
 
   private openParentalGate(onSuccess: () => void): void {
@@ -140,17 +224,17 @@ export class AppUI {
     if (action === "soap") {
       this.scene.performSoap();
       this.audio.playVoice("bath_soap");
-      evolved = this.store.addReward(6, 3, { cleanliness: 15, happiness: 5 }).evolvedTo;
+      evolved = this.store.addReward(6, 3, { cleanliness: 18, happiness: 5 }).evolvedTo;
       this.showToast(tr.speech.soap);
     } else if (action === "shower") {
       this.scene.performShower();
       this.audio.playVoice("bath_shower");
-      evolved = this.store.addReward(6, 3, { cleanliness: 20, happiness: 5 }).evolvedTo;
+      evolved = this.store.addReward(6, 3, { cleanliness: 22, happiness: 5 }).evolvedTo;
       this.showToast(tr.speech.shower);
     } else if (action === "worm" || action === "melon" || action === "banana") {
       this.scene.performFeed(action as FoodType);
       this.audio.playVoice(`eat_${action}` as "eat_worm" | "eat_melon" | "eat_banana");
-      evolved = this.store.addReward(7, 3, { hunger: 20, happiness: 6 }).evolvedTo;
+      evolved = this.store.addReward(7, 3, { hunger: 22, happiness: 6 }).evolvedTo;
       this.showToast(tr.speech[action]);
     } else if (action === "night") {
       this.store.setTimeOfDay("night");
@@ -167,7 +251,7 @@ export class AppUI {
     } else if (action === "music") {
       this.scene.performMusic();
       this.audio.playRadioTune();
-      evolved = this.store.addReward(6, 3, { happiness: 14 }).evolvedTo;
+      evolved = this.store.addReward(6, 3, { happiness: 16 }).evolvedTo;
       this.showToast(tr.speech.music);
     } else if (action === "hug") {
       this.scene.performHug();
@@ -177,7 +261,7 @@ export class AppUI {
     } else if (action === "plushie") {
       this.scene.performPlushie();
       this.audio.playVoice("plushie");
-      evolved = this.store.addReward(6, 3, { happiness: 15 }).evolvedTo;
+      evolved = this.store.addReward(6, 3, { happiness: 16 }).evolvedTo;
       this.showToast(tr.speech.plushie);
     }
 
@@ -209,7 +293,7 @@ export class AppUI {
       const left = Math.max(1, 3 - s.eggTaps);
       return `
         <div class="action-strip pointer-auto">
-          <button class="action-tile egg-cta" data-egg-tap="1">
+          <button class="egg-cta-3d" data-egg-tap="1">
             <span>🥚</span>
             <span>${tr.hud.eggTapPrompt.replace("{left}", String(left))}</span>
           </button>
@@ -217,41 +301,77 @@ export class AppUI {
       `;
     }
 
-    const byRoom: Record<RoomId, { id: string; emoji: string; label: string }[]> = {
+    const byRoom: Record<RoomId, { id: Icon3DKey; label: string }[]> = {
       bathroom: [
-        { id: "soap", emoji: "🧼", label: tr.actions.soap },
-        { id: "shower", emoji: "🚿", label: tr.actions.shower }
+        { id: "soap", label: tr.actions.soap },
+        { id: "shower", label: tr.actions.shower }
       ],
       dining: [
-        { id: "worm", emoji: "🪱", label: tr.actions.worm },
-        { id: "melon", emoji: "🍉", label: tr.actions.melon },
-        { id: "banana", emoji: "🍌", label: tr.actions.banana }
+        { id: "worm", label: tr.actions.worm },
+        { id: "melon", label: tr.actions.melon },
+        { id: "banana", label: tr.actions.banana }
       ],
       bedroom: [
-        { id: "night", emoji: "🌙", label: tr.actions.night },
-        { id: "morning", emoji: "☀️", label: tr.actions.morning }
+        { id: "night", label: tr.actions.night },
+        { id: "morning", label: tr.actions.morning }
       ],
       playroom: [
-        { id: "music", emoji: "🎵", label: tr.actions.music },
-        { id: "hug", emoji: "💖", label: tr.actions.hug },
-        { id: "plushie", emoji: "🧸", label: tr.actions.plushie }
+        { id: "music", label: tr.actions.music },
+        { id: "hug", label: tr.actions.hug },
+        { id: "plushie", label: tr.actions.plushie }
       ]
     };
 
     const tiles = byRoom[s.activeRoom]
       .map(
         (a) => `
-          <button class="action-tile" data-action="${a.id}">
-            <span class="emoji">${a.emoji}</span>
-            <span>${a.label}</span>
+          <button class="action-tile-3d" data-action="${a.id}" aria-label="${a.label}">
+            ${renderIcon3D(a.id, 60)}
+            <span class="tile-mini-label">${a.label}</span>
           </button>
         `
       )
       .join("");
 
+    return `<div class="action-strip pointer-auto">${tiles}</div>`;
+  }
+
+  private renderTourOverlay(s: GameStateData): string {
+    if (this.tourStep === null) return "";
+    const tr = t(s.lang);
+    const step = tr.tour.steps[this.tourStep] ?? tr.tour.steps[0];
+    const dots = tr.tour.steps
+      .map((_, i) => `<span class="tour-dot ${i === this.tourStep ? "active" : ""}"></span>`)
+      .join("");
+
     return `
-      <div class="action-strip pointer-auto">${tiles}</div>
-      <div class="hint-chip">${tr.hud.tapFloorHint}</div>
+      <div class="tour-overlay">
+        <div class="tour-header">
+          <h1 class="tour-title">✨ ${tr.brandShort}</h1>
+          <div class="tour-sub">My Sweet Axolotl</div>
+        </div>
+        <div class="tour-footer">
+          <div class="tour-step-card">
+            <span>${step.badge}</span>
+            <span style="color:var(--muted);font-weight:800;">${step.text}</span>
+          </div>
+          <div class="tour-dots">${dots}</div>
+          <button class="tour-skip-btn" data-skip-tour="1">▶ ${tr.tour.skip}</button>
+        </div>
+      </div>
+    `;
+  }
+
+  private renderHintOverlay(): string {
+    if (!this.hintPos) return "";
+    return `
+      <div class="hint-overlay">
+        <div class="hint-target-anchor" style="left:${Math.round(this.hintPos.x)}px;top:${Math.round(this.hintPos.y)}px;">
+          <div class="hint-ring"></div>
+          <div class="hint-ring hint-ring-2"></div>
+          <div class="hint-hand-wrap">${renderPointingHandSvg()}</div>
+        </div>
+      </div>
     `;
   }
 
@@ -328,25 +448,25 @@ export class AppUI {
             <p class="item-desc" style="margin-top:0;font-size:13px;">${tr.school.subtitle}</p>
             <div class="card-grid">
               <div class="item-card">
-                <div class="item-emoji">🫧</div>
+                ${renderIcon3D("bubbles", 64)}
                 <div class="item-name">${tr.school.bubbleTitle}</div>
                 <div class="item-desc">${tr.school.bubbleDesc}</div>
-                <button class="primary-btn" data-start-game="bubbles">${tr.school.play}</button>
+                <button class="primary-btn" data-start-game="bubbles">▶ ${tr.school.play}</button>
               </div>
               <div class="item-card">
-                <div class="item-emoji">🎤</div>
+                ${renderIcon3D("singing", 64)}
                 <div class="item-name">${tr.school.singTitle}</div>
                 <div class="item-desc">${tr.school.singDesc}</div>
-                <button class="primary-btn" data-start-game="singing">${tr.school.play}</button>
+                <button class="primary-btn" data-start-game="singing">▶ ${tr.school.play}</button>
               </div>
               <div class="item-card coming-soon">
-                <div class="item-emoji">🎨</div>
+                ${renderIcon3D("art", 64)}
                 <div class="item-name">${tr.school.artTitle}</div>
                 <div class="item-desc">${tr.school.artDesc}</div>
                 <span class="badge">${tr.school.comingSoon}</span>
               </div>
               <div class="item-card coming-soon">
-                <div class="item-emoji">🏊</div>
+                ${renderIcon3D("swim", 64)}
                 <div class="item-name">${tr.school.swimTitle}</div>
                 <div class="item-desc">${tr.school.swimDesc}</div>
                 <span class="badge">${tr.school.comingSoon}</span>
@@ -365,7 +485,7 @@ export class AppUI {
               <h2 class="modal-title">📸 ${tr.photo.title}</h2>
               <button class="close-btn" data-close-modal="1">✕</button>
             </div>
-            <img class="postcard-img" src="${this.postcardDataUrl}" alt="3D Axolotl Postcard" />
+            <img class="postcard-img" src="${this.postcardDataUrl}" alt="Axo Paxo 3D Postcard" />
             <div class="row-actions">
               <button class="secondary-btn" data-retake-photo="1">🔄 ${tr.photo.retake}</button>
               <button class="primary-btn" data-save-photo="1">💾 ${tr.photo.saveShare}</button>
@@ -408,7 +528,10 @@ export class AppUI {
             </div>
             <div class="safety-box">🛡️ ${tr.parentGate.safetyNote}</div>
             <div class="safety-box" style="background:#eff6ff;border-color:#bfdbfe;color:#1e40af;">🎙️ ${tr.parentGate.voiceNote}</div>
-            <button class="secondary-btn" style="width:100%;" data-reset-egg="1">🥚 ${tr.parentGate.resetEgg}</button>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <button class="primary-btn" data-replay-tour="1">🎬 ${tr.parentGate.replayIntro}</button>
+              <button class="secondary-btn" style="width:100%;" data-reset-egg="1">🥚 ${tr.parentGate.resetEgg}</button>
+            </div>
           </div>
         </div>
       `;
@@ -439,6 +562,14 @@ export class AppUI {
     const stars = this.store.getPrestigeStars();
     const stageIcons = ["🥚", "🐣", "🎒", "📚", "🌟"];
 
+    if (this.tourStep !== null) {
+      this.root.innerHTML = this.renderTourOverlay(s);
+      this.root.querySelector<HTMLElement>("[data-skip-tour]")?.addEventListener("click", () => {
+        this.scene.stopIntroTour(s.activeRoom, s.cameraMode);
+      });
+      return;
+    }
+
     const singBarHtml =
       this.minigame === "singing"
         ? `
@@ -452,13 +583,33 @@ export class AppUI {
         `
         : "";
 
+    const navItems: { key: Icon3DKey; label: string; attr: string; active: boolean }[] = [
+      { key: "bathroom", label: tr.rooms.bathroom, attr: 'data-room="bathroom"', active: s.activeRoom === "bathroom" },
+      { key: "dining", label: tr.rooms.dining, attr: 'data-room="dining"', active: s.activeRoom === "dining" },
+      { key: "bedroom", label: tr.rooms.bedroom, attr: 'data-room="bedroom"', active: s.activeRoom === "bedroom" },
+      { key: "playroom", label: tr.rooms.playroom, attr: 'data-room="playroom"', active: s.activeRoom === "playroom" },
+      { key: "wardrobe", label: tr.nav.wardrobe, attr: 'data-open-modal="wardrobe"', active: this.modal === "wardrobe" },
+      { key: "school", label: tr.nav.school, attr: 'data-open-modal="school"', active: this.modal === "school" }
+    ];
+
+    const navHtml = navItems
+      .map(
+        (n) => `
+          <button class="nav-tile-3d ${n.active ? "active" : ""}" ${n.attr} aria-label="${n.label}">
+            ${renderIcon3D(n.key, 60)}
+            <span class="tile-mini-label">${n.label}</span>
+          </button>
+        `
+      )
+      .join("");
+
     this.root.innerHTML = `
       <div>
         <div class="top-hud">
           <div class="hud-cluster pointer-auto">
-            <div class="pill stage-pill" title="${tr.stageHints[s.stage]}">
+            <div class="pill brand-pill">✨ ${tr.brandShort}</div>
+            <div class="pill" title="${tr.stageHints[s.stage]}">
               <span>${stageIcons[s.stage]}</span>
-              <span>${tr.stages[s.stage]}</span>
               <div class="xp-bar"><div class="xp-fill" style="width:${Math.round(prog.ratio * 100)}%"></div></div>
             </div>
             <div class="pill">🫧 ${s.pearls}</div>
@@ -466,13 +617,16 @@ export class AppUI {
           </div>
 
           <div class="hud-cluster pointer-auto">
+            <button class="icon-btn hint-q-btn" data-hint-btn="1" title="${tr.hud.hint}" aria-label="${tr.hud.hint}">?</button>
+            <button class="icon-btn" data-recenter="1" title="${tr.camera.recenter}" aria-label="${tr.camera.recenter}">🎯</button>
             <button class="icon-btn ${s.cameraMode === "panorama" ? "active" : ""}" data-toggle-cam="1">
               🌐 ${s.cameraMode === "panorama" ? tr.camera.room : tr.camera.panorama}
             </button>
-            <button class="icon-btn" data-open-photo="1">📸 ${tr.hud.photo}</button>
-            <button class="icon-btn" data-toggle-lang="1">${s.lang === "cz" ? "🇨🇿 CZ" : "🇬🇧 EN"}</button>
+            <button class="icon-btn" data-replay-tour="1" title="${tr.hud.replayTour}" aria-label="${tr.hud.replayTour}">🎬</button>
+            <button class="icon-btn" data-open-photo="1" title="${tr.hud.photo}" aria-label="${tr.hud.photo}">📸</button>
+            <button class="icon-btn" data-toggle-lang="1">${s.lang === "cz" ? "🇨🇿" : "🇬🇧"}</button>
             <button class="icon-btn" data-toggle-mute="1">${s.muted ? "🔇" : "🔊"}</button>
-            <button class="icon-btn" data-open-parents="1">⚙️</button>
+            <button class="icon-btn" data-open-parents="1" aria-label="${tr.hud.parents}">⚙️</button>
           </div>
         </div>
 
@@ -488,28 +642,12 @@ export class AppUI {
       <div>
         ${singBarHtml}
         <nav class="bottom-nav pointer-auto" aria-label="Rooms">
-          <button class="nav-tile ${s.activeRoom === "bathroom" ? "active" : ""}" data-room="bathroom">
-            <span class="emoji">🛁</span><span>${tr.rooms.bathroom}</span>
-          </button>
-          <button class="nav-tile ${s.activeRoom === "dining" ? "active" : ""}" data-room="dining">
-            <span class="emoji">🍽️</span><span>${tr.rooms.dining}</span>
-          </button>
-          <button class="nav-tile ${s.activeRoom === "bedroom" ? "active" : ""}" data-room="bedroom">
-            <span class="emoji">🌙</span><span>${tr.rooms.bedroom}</span>
-          </button>
-          <button class="nav-tile ${s.activeRoom === "playroom" ? "active" : ""}" data-room="playroom">
-            <span class="emoji">💖</span><span>${tr.rooms.playroom}</span>
-          </button>
-          <button class="nav-tile" data-open-modal="wardrobe">
-            <span class="emoji">👗</span><span>${tr.nav.wardrobe}</span>
-          </button>
-          <button class="nav-tile" data-open-modal="school">
-            <span class="emoji">🎒</span><span>${tr.nav.school}</span>
-          </button>
+          ${navHtml}
         </nav>
       </div>
 
       ${this.renderModal(s)}
+      ${this.renderHintOverlay()}
     `;
 
     this.bindEvents();
@@ -518,6 +656,26 @@ export class AppUI {
   private bindEvents(): void {
     const s = this.store.get();
     const tr = t(s.lang);
+
+    this.root.querySelectorAll<HTMLElement>("[data-hint-btn]").forEach((el) => {
+      el.onclick = () => this.triggerVisualHint();
+    });
+
+    this.root.querySelectorAll<HTMLElement>("[data-recenter]").forEach((el) => {
+      el.onclick = () => {
+        this.scene.recenterCamera(s.activeRoom, s.cameraMode);
+        this.audio.playTone(620, 0.08, "sine", 0.08);
+      };
+    });
+
+    this.root.querySelectorAll<HTMLElement>("[data-replay-tour]").forEach((el) => {
+      el.onclick = () => {
+        this.modal = null;
+        this.hintPos = null;
+        this.stopMinigame();
+        this.scene.startIntroTour();
+      };
+    });
 
     this.root.querySelectorAll<HTMLElement>("[data-room]").forEach((el) => {
       el.onclick = () => {
@@ -613,7 +771,7 @@ export class AppUI {
         this.openParentalGate(() => {
           const link = document.createElement("a");
           link.href = this.postcardDataUrl;
-          link.download = "axolotl-world-3d.png";
+          link.download = "axo-paxo-3d.png";
           link.click();
           this.modal = null;
           this.showToast(tr.photo.savedToast);

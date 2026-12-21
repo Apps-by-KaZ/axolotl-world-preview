@@ -20,13 +20,19 @@ const scene = new SceneController(canvas, {
   onEggTap: () => ui?.handleEggTap(),
   onBubblePop: () => ui?.onBubblePopped(),
   onObjectInteract: (tag) => ui?.handleObjectInteract(tag),
-  onStepSound: () => audio.playStep()
+  onStepSound: () => audio.playStep(),
+  onTourStep: (step) => ui?.setTourStep(step)
 });
 
 ui = new AppUI(uiRoot, store, scene, audio);
 
 scene.syncState(initial);
-scene.focusRoom(initial.activeRoom, initial.cameraMode, true);
+
+if (!initial.introSeen) {
+  scene.startIntroTour();
+} else {
+  scene.focusRoom(initial.activeRoom, initial.cameraMode, true);
+}
 
 store.subscribe((next) => {
   scene.syncState(next);

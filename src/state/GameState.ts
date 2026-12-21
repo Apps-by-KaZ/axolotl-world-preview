@@ -6,6 +6,7 @@ export type CameraMode = "room" | "panorama";
 export type ColorId = "pink" | "aqua" | "golden" | "lavender" | "mint" | "peach" | "pearl" | "rainbow";
 export type AccessorySlot = "head" | "eyes" | "back";
 export type AccessoryId = "bow" | "crown" | "sunglasses" | "goggles" | "hat" | "backpack" | "starcape";
+export type NeedKey = "cleanliness" | "hunger" | "energy" | "happiness";
 
 export interface ColorDef {
   id: ColorId;
@@ -49,7 +50,8 @@ export const STAGE_XP_THRESHOLDS = [0, 1, 45, 110, 200];
 
 export interface GameStateData {
   lang: Lang;
-  stage: number; // 0 = Egg, 1 = Baby, 2 = Kindergartener, 3 = Schoolkid, 4 = Star
+  introSeen: boolean;
+  stage: number;
   eggTaps: number;
   xp: number;
   pearls: number;
@@ -61,19 +63,15 @@ export interface GameStateData {
   timeOfDay: TimeOfDay;
   cameraMode: CameraMode;
   muted: boolean;
-  needs: {
-    cleanliness: number;
-    hunger: number;
-    energy: number;
-    happiness: number;
-  };
+  needs: Record<NeedKey, number>;
 }
 
-const STORAGE_KEY = "axolotl_world_3d_alpha_v1";
+const STORAGE_KEY = "axodream_3d_alpha_v2";
 
 function createDefaultState(): GameStateData {
   return {
     lang: "cz",
+    introSeen: false,
     stage: 0,
     eggTaps: 0,
     xp: 0,
@@ -87,10 +85,10 @@ function createDefaultState(): GameStateData {
     cameraMode: "room",
     muted: false,
     needs: {
-      cleanliness: 80,
-      hunger: 80,
-      energy: 90,
-      happiness: 85
+      cleanliness: 65,
+      hunger: 68,
+      energy: 82,
+      happiness: 72
     }
   };
 }
@@ -127,7 +125,7 @@ export class GameStore {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));
     } catch {
-      // Ignore storage quota errors in private browsing
+      // Ignore private browsing quota errors
     }
   }
 
@@ -148,6 +146,13 @@ export class GameStore {
   setLang(lang: Lang): void {
     this.state.lang = lang;
     this.emit();
+  }
+
+  markIntroSeen(): void {
+    if (!this.state.introSeen) {
+      this.state.introSeen = true;
+      this.emit();
+    }
   }
 
   setMuted(muted: boolean): void {
@@ -190,16 +195,23 @@ export class GameStore {
     return { hatched: false, tapsLeft: required - this.state.eggTaps };
   }
 
-  addReward(xpGain: number, pearlGain: number, needUpdates?: Partial<GameStateData["needs"]>): { evolvedTo: number | null } {
+  addReward(xpGain: number, pearlGain: number, needUpdates?: Partial<Record<NeedKey, number>>): { evolvedTo: number | null } {
     if (this.state.stage === 0) return { evolvedTo: null };
     this.state.xp += xpGain;
     this.state.pearls += pearlGain;
     this.state.careCount += 1;
     if (needUpdates) {
-      for (const [k, delta] of Object.entries(needUpdates) as [keyof GameStateData["needs"], number][]) {
+      for (const [k, delta] of Object.entries(needUpdates) as [NeedKey, number][]) {
         this.state.needs[k] = Math.max(20, Math.min(100, this.state.needs[k] + delta));
       }
     }
+    // Gentle gradual decay of other needs so kids always have fun care actions to do
+    for (const k of ["cleanliness", "hunger", "energy", "happiness"] as NeedKey[]) {
+      if (!needUpdates || !(k in needUpdates)) {
+        this.state.needs[k] = Math.max(35, this.state.needs[k] - 2);
+      }
+    }
+
     let evolvedTo: number | null = null;
     while (this.state.stage < 4 && this.state.xp >= STAGE_XP_THRESHOLDS[this.state.stage + 1]) {
       this.state.stage += 1;
@@ -208,6 +220,12 @@ export class GameStore {
     }
     this.emit();
     return { evolvedTo };
+  }
+
+  getLowestNeed(): { key: NeedKey; value: number } {
+    const entries = Object.entries(this.state.needs) as [NeedKey, number][];
+    entries.sort((a, b) => a[1] - b[1]);
+    return { key: entries[0][0], value: entries[0][1] };
   }
 
   unlockItem(id: AccessoryId, cost: number): boolean {
@@ -263,6 +281,7 @@ export class GameStore {
     this.state = createDefaultState();
     this.state.lang = lang;
     this.state.muted = muted;
+    this.state.introSeen = true;
     this.emit();
   }
 }

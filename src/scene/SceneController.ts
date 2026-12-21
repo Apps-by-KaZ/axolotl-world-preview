@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { CameraMode, GameStateData, RoomId, TimeOfDay } from "../state/GameState";
 import { AxolotlModel, EggModel } from "./AxolotlModel";
-import { buildWorld, ROOM_META, type WorldRefs } from "./WorldBuilder";
+import { buildWorld, ROOM_META, type DoorId, type WorldRefs } from "./WorldBuilder";
 import { EffectsManager, type FoodType } from "./EffectsManager";
 
 export interface SceneCallbacks {
@@ -10,7 +11,27 @@ export interface SceneCallbacks {
   onBubblePop: () => void;
   onObjectInteract: (obj: string) => void;
   onStepSound: () => void;
+  onTourStep: (stepIndex: number | null) => void;
 }
+
+interface TourStop {
+  camPos: THREE.Vector3;
+  target: THREE.Vector3;
+  duration: number;
+}
+
+const TOUR_STOPS: TourStop[] = [
+  // 0. Welcome 360° overview of the cozy dollhouse
+  { camPos: new THREE.Vector3(10.2, 8.6, 10.8), target: new THREE.Vector3(0, 0.65, 0), duration: 2.8 },
+  // 1. Bathroom
+  { camPos: new THREE.Vector3(-4.6, 4.3, 7.1), target: new THREE.Vector3(-2.45, 0.55, 2.45), duration: 2.6 },
+  // 2. Dining
+  { camPos: new THREE.Vector3(4.6, 4.3, 7.1), target: new THREE.Vector3(2.45, 0.55, 2.45), duration: 2.5 },
+  // 3. Bedroom
+  { camPos: new THREE.Vector3(-4.9, 4.1, 2.1), target: new THREE.Vector3(-2.45, 0.55, -2.45), duration: 2.5 },
+  // 4. Playroom & Closed Expansion Doors
+  { camPos: new THREE.Vector3(5.2, 4.2, 2.1), target: new THREE.Vector3(2.45, 0.55, -2.45), duration: 2.7 }
+];
 
 export class SceneController {
   private canvas: HTMLCanvasElement;
@@ -32,28 +53,38 @@ export class SceneController {
   private clock = new THREE.Clock();
   private rafId = 0;
 
-  // Camera smooth transition targets
-  private desiredCamPos = new THREE.Vector3(-4.2, 4.4, 6.9);
-  private desiredTarget = new THREE.Vector3(-2.45, 0.7, 2.45);
+  // Camera programmatic transitions (room switch / recenter / tour)
+  private desiredCamPos = new THREE.Vector3(-4.6, 4.3, 7.1);
+  private desiredTarget = new THREE.Vector3(-2.45, 0.55, 2.45);
   private camLerpActive = false;
 
+  // Cinematic 3D Intro Tour state
+  private tourActive = false;
+  private tourStepIndex = 0;
+  private tourStepElapsed = 0;
+
   // Axolotl 3D walking state
-  private axoPos = new THREE.Vector3(-2.45, 0.04, 2.85);
+  private axoPos = new THREE.Vector3(-2.3, 0.04, 3.0);
   private walkTarget: THREE.Vector3 | null = null;
   private stepSoundTimer = 0;
 
-  // Day/Night smooth blend (0 = day, 1 = night)
+  // Day/Night smooth blend
   private nightMix = 0;
   private targetNightMix = 0;
   private zzzTimer = 0;
 
-  // Interactive toy car & radio animations
+  // Interactive animations
   private carZoomTimer = 0;
   private carAngle = 0;
   private radioPulseTimer = 0;
   private plushieBounceTimer = 0;
+  private doorShakeTimers: Record<DoorId, number> = {
+    door_pool: 0,
+    door_garden: 0,
+    door_balcony: 0,
+    door_playground: 0
+  };
 
-  // Pointer drag vs click detection
   private pointerDownPos = new THREE.Vector2();
   private raycaster = new THREE.Raycaster();
   private currentStage = 0;
@@ -71,36 +102,44 @@ export class SceneController {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.06;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0xc7ecff);
-    this.scene.fog = new THREE.FogExp2(0xc7ecff, 0.015);
+    this.scene.background = new THREE.Color(0xa5e1ff);
 
-    this.camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 100);
+    // Real PBR Environment Reflections (eliminates flat paper look!)
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environment = envTex;
+    this.scene.environmentIntensity = 0.65;
+    pmrem.dispose();
+
+    this.camera = new THREE.PerspectiveCamera(43, window.innerWidth / window.innerHeight, 0.1, 120);
     this.camera.position.copy(this.desiredCamPos);
 
+    // STRICT ZERO-INERTIA KID-PROOF ORBIT CONTROLS!
     this.controls = new OrbitControls(this.camera, canvas);
-    this.controls.enableDamping = true;
-    this.controls.dampingFactor = 0.07;
-    this.controls.minDistance = 3.2;
-    this.controls.maxDistance = 20;
-    this.controls.maxPolarAngle = Math.PI * 0.47; // Keep camera gracefully above island underside
-    this.controls.minPolarAngle = 0.25;
+    this.controls.enableDamping = false; // Zero drift/coasting when finger lifts!
+    this.controls.enablePan = false; // Kids can never pan away & get lost!
+    this.controls.rotateSpeed = 0.72;
+    this.controls.zoomSpeed = 0.85;
+    this.controls.minDistance = 3.6;
+    this.controls.maxDistance = 17.5;
+    this.controls.minPolarAngle = 0.35;
+    this.controls.maxPolarAngle = 1.22;
     this.controls.target.copy(this.desiredTarget);
     this.controls.addEventListener("start", () => {
-      // User grabbed the camera to orbit 360° manually -> stop auto camera glide
       this.camLerpActive = false;
     });
 
-    // Studio + Sun/Moon Hemisphere Lighting Rig
-    this.hemiLight = new THREE.HemisphereLight(0xfffbeb, 0xfbcfe8, 1.05);
+    // Soft Studio + Warm Sunlight Rig
+    this.hemiLight = new THREE.HemisphereLight(0xfffbeb, 0xfbcfe8, 0.92);
     this.scene.add(this.hemiLight);
 
-    this.dirLight = new THREE.DirectionalLight(0xfff7ed, 1.45);
-    this.dirLight.position.set(7.5, 12.5, 8.5);
+    this.dirLight = new THREE.DirectionalLight(0xfff7ed, 1.38);
+    this.dirLight.position.set(7.5, 13.0, 8.5);
     this.dirLight.castShadow = true;
     this.dirLight.shadow.mapSize.set(2048, 2048);
     this.dirLight.shadow.camera.near = 1;
@@ -110,19 +149,18 @@ export class SceneController {
     this.dirLight.shadow.camera.right = d;
     this.dirLight.shadow.camera.top = d;
     this.dirLight.shadow.camera.bottom = -d;
-    this.dirLight.shadow.bias = -0.0005;
+    this.dirLight.shadow.bias = -0.0004;
     this.scene.add(this.dirLight);
 
-    this.fillLight = new THREE.DirectionalLight(0xbae6fd, 0.55);
+    this.fillLight = new THREE.DirectionalLight(0xbae6fd, 0.48);
     this.fillLight.position.set(-8, 6, -6);
     this.scene.add(this.fillLight);
 
-    // Build 3D World, Egg, Axolotl & Effects
     this.world = buildWorld();
     this.scene.add(this.world.root);
 
     this.egg = new EggModel();
-    this.egg.group.position.set(-2.45, 0.04, 2.75);
+    this.egg.group.position.set(-2.3, 0.04, 3.0);
     this.scene.add(this.egg.group);
 
     this.axolotl = new AxolotlModel();
@@ -149,16 +187,40 @@ export class SceneController {
     this.targetNightMix = state.timeOfDay === "night" ? 1 : 0;
   }
 
+  startIntroTour(): void {
+    this.tourActive = true;
+    this.tourStepIndex = 0;
+    this.tourStepElapsed = 0;
+    this.controls.enabled = false;
+    this.desiredCamPos.copy(TOUR_STOPS[0].camPos);
+    this.desiredTarget.copy(TOUR_STOPS[0].target);
+    this.camLerpActive = true;
+    if (this.currentStage > 0) this.axolotl.triggerMood("wave", 3.0);
+    this.callbacks.onTourStep(0);
+  }
+
+  stopIntroTour(returnRoom: RoomId, mode: CameraMode): void {
+    if (!this.tourActive) return;
+    this.tourActive = false;
+    this.controls.enabled = true;
+    this.callbacks.onTourStep(null);
+    this.focusRoom(returnRoom, mode, false);
+  }
+
+  recenterCamera(room: RoomId, mode: CameraMode): void {
+    this.focusRoom(room, mode, false);
+  }
+
   focusRoom(room: RoomId, mode: CameraMode, moveAxolotl = true): void {
     if (mode === "panorama") {
-      this.desiredTarget.set(0, 0.6, 0);
-      this.desiredCamPos.set(9.8, 8.8, 10.6);
+      this.desiredTarget.set(0, 0.55, 0);
+      this.desiredCamPos.set(10.0, 8.6, 10.6);
       this.camLerpActive = true;
       return;
     }
 
     const meta = ROOM_META[room];
-    this.desiredTarget.set(meta.center.x, 0.72, meta.center.z);
+    this.desiredTarget.copy(meta.center);
     this.desiredCamPos.copy(meta.cameraOffset);
     this.camLerpActive = true;
 
@@ -166,10 +228,9 @@ export class SceneController {
       if (this.axolotl.mood === "sleep" && room !== "bedroom") {
         this.axolotl.mood = "idle";
       }
-      // Smoothly place axolotl in the chosen room's cozy spot
       const spot =
         room === "bathroom"
-          ? new THREE.Vector3(-2.35, 0.04, 3.05)
+          ? new THREE.Vector3(-2.3, 0.04, 3.0)
           : room === "dining"
             ? this.world.diningSpot.clone()
             : room === "bedroom"
@@ -179,6 +240,29 @@ export class SceneController {
       this.axolotl.root.position.copy(spot);
       this.walkTarget = null;
     }
+  }
+
+  triggerDoorKnock(doorId: DoorId): void {
+    this.doorShakeTimers[doorId] = 0.7;
+    const door = this.world.doors[doorId];
+    if (door) {
+      const worldPos = new THREE.Vector3();
+      door.getWorldPosition(worldPos);
+      this.effects.spawnBurst(worldPos.add(new THREE.Vector3(0, 0.4, 0)), 0xfde047, 12);
+    }
+  }
+
+  /** Projects a 3D world point (e.g. Egg or room floor center) to 2D viewport pixel coordinates for the ? finger guide! */
+  getWorldScreenPos(target: "egg" | "floor"): { x: number; y: number } {
+    const v =
+      target === "egg"
+        ? this.egg.group.position.clone().add(new THREE.Vector3(0, 0.65, 0))
+        : this.axoPos.clone().add(new THREE.Vector3(0.7, 0.1, 0.5));
+    v.project(this.camera);
+    return {
+      x: (v.x * 0.5 + 0.5) * window.innerWidth,
+      y: (-v.y * 0.5 + 0.5) * window.innerHeight
+    };
   }
 
   triggerEggTap(taps: number, hatched: boolean): void {
@@ -213,10 +297,10 @@ export class SceneController {
     this.axolotl.mood = "idle";
     this.axoPos.copy(this.world.diningSpot);
     this.axolotl.root.position.copy(this.axoPos);
-    this.axolotl.root.rotation.y = Math.PI; // Face table
+    this.axolotl.root.rotation.y = Math.PI;
     this.walkTarget = null;
 
-    const platePos = new THREE.Vector3(2.8, 1.05, 1.75);
+    const platePos = new THREE.Vector3(2.6, 1.05, 1.8);
     const mouthPos = this.axoPos.clone().add(new THREE.Vector3(0, 0.85, 0));
     this.effects.spawnFlyingFood(food, platePos, mouthPos, () => {
       this.axolotl.triggerMood("chomp", 1.8);
@@ -246,7 +330,7 @@ export class SceneController {
     this.radioPulseTimer = 3.2;
     this.axolotl.triggerMood("dance", 3.0);
     this.effects.spawnMusicNotes(this.axoPos, 8);
-    this.effects.spawnMusicNotes(new THREE.Vector3(3.8, 0.5, -3.8), 4);
+    this.effects.spawnMusicNotes(new THREE.Vector3(3.9, 0.5, -3.7), 4);
   }
 
   performHug(): void {
@@ -257,7 +341,7 @@ export class SceneController {
   performPlushie(): void {
     this.plushieBounceTimer = 2.0;
     this.axolotl.triggerMood("happy", 2.2);
-    this.effects.spawnHearts(new THREE.Vector3(1.1, 0.4, -3.5), 7);
+    this.effects.spawnHearts(new THREE.Vector3(1.05, 0.4, -3.5), 7);
     this.walkTarget = new THREE.Vector3(1.45, 0.04, -3.15);
   }
 
@@ -279,12 +363,7 @@ export class SceneController {
     this.effects.stopBubbleGame();
   }
 
-  getAxolotlPosition(): THREE.Vector3 {
-    return this.axoPos.clone();
-  }
-
   capturePostcard(title: string, stageLabel: string, stars: number): string {
-    // Render one fresh frame before reading canvas
     this.renderer.render(this.scene, this.camera);
 
     const out = document.createElement("canvas");
@@ -292,7 +371,6 @@ export class SceneController {
     out.height = 900;
     const ctx = out.getContext("2d")!;
 
-    // Soft pastel gradient frame
     const bg = ctx.createLinearGradient(0, 0, 1200, 900);
     bg.addColorStop(0, "#fce7f3");
     bg.addColorStop(0.5, "#e0f2fe");
@@ -300,7 +378,6 @@ export class SceneController {
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, 1200, 900);
 
-    // Draw live 3D canvas nicely cropped & centered inside rounded card
     const pad = 36;
     const cardW = 1200 - pad * 2;
     const cardH = 740;
@@ -324,7 +401,6 @@ export class SceneController {
     ctx.drawImage(this.canvas, sx, sy, sw, sh, pad, pad, cardW, cardH);
     ctx.restore();
 
-    // Footer ribbon with title, stage badge & prestige stars
     ctx.fillStyle = "#581c87";
     ctx.font = "bold 36px system-ui, -apple-system, sans-serif";
     ctx.fillText(`✨ ${title}`, 52, 838);
@@ -338,7 +414,7 @@ export class SceneController {
     ctx.fillStyle = "#64748b";
     ctx.font = "600 18px system-ui, -apple-system, sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText("Apps by KaZ · 3D Axolotl World", 52, 874);
+    ctx.fillText("Apps by KaZ · Axo Paxo · My Sweet Axolotl", 52, 874);
 
     return out.toDataURL("image/png");
   }
@@ -354,8 +430,9 @@ export class SceneController {
   };
 
   private onPointerUp = (ev: PointerEvent): void => {
+    if (this.tourActive) return;
     const dist = Math.hypot(ev.clientX - this.pointerDownPos.x, ev.clientY - this.pointerDownPos.y);
-    if (dist > 10) return; // User was orbiting the 360° camera
+    if (dist > 10) return;
 
     const rect = this.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(
@@ -364,7 +441,6 @@ export class SceneController {
     );
     this.raycaster.setFromCamera(ndc, this.camera);
 
-    // 1. Check 3D Bubble Pop minigame bubbles first!
     if (this.effects.minigameBubbles.length > 0) {
       const bubbleHits = this.raycaster.intersectObjects(this.effects.minigameBubbles, false);
       if (bubbleHits.length > 0) {
@@ -374,7 +450,6 @@ export class SceneController {
       }
     }
 
-    // 2. Check Egg tap if stage === 0
     if (this.currentStage === 0) {
       const eggHits = this.raycaster.intersectObject(this.egg.group, true);
       if (eggHits.length > 0) {
@@ -383,7 +458,6 @@ export class SceneController {
       }
     }
 
-    // 3. Check interactive 3D furniture & axolotl
     const worldHits = this.raycaster.intersectObjects([this.world.root, this.axolotl.root], true);
     for (const hit of worldHits) {
       const tag = hit.object.userData?.interact as string | undefined;
@@ -393,13 +467,11 @@ export class SceneController {
       }
     }
 
-    // 4. Check walkable 3D floors for Toca-Boca-style 3D movement!
     if (this.currentStage > 0) {
       const floorHits = this.raycaster.intersectObjects(this.world.walkableFloors, false);
       if (floorHits.length > 0) {
         const pt = floorHits[0].point;
         if (this.axolotl.mood === "sleep") this.axolotl.mood = "idle";
-        // Clamp slightly away from walls
         const clampedX = Math.max(-4.35, Math.min(4.35, pt.x));
         const clampedZ = Math.max(-4.35, Math.min(4.35, pt.z));
         this.walkTarget = new THREE.Vector3(clampedX, 0.04, clampedZ);
@@ -413,48 +485,88 @@ export class SceneController {
     const dt = Math.min(0.05, this.clock.getDelta());
     const elapsed = this.clock.elapsedTime;
 
-    // Smooth camera glide when switching rooms or Panorama
+    // Cinematic 3D Intro Tour choreography
+    if (this.tourActive) {
+      const stop = TOUR_STOPS[this.tourStepIndex];
+      this.tourStepElapsed += dt;
+      if (this.tourStepElapsed >= stop.duration) {
+        this.tourStepElapsed = 0;
+        this.tourStepIndex += 1;
+        if (this.tourStepIndex >= TOUR_STOPS.length) {
+          this.tourActive = false;
+          this.controls.enabled = true;
+          this.callbacks.onTourStep(null);
+          this.focusRoom("bathroom", "room", false);
+        } else {
+          const next = TOUR_STOPS[this.tourStepIndex];
+          this.desiredCamPos.copy(next.camPos);
+          this.desiredTarget.copy(next.target);
+          this.camLerpActive = true;
+          this.callbacks.onTourStep(this.tourStepIndex);
+        }
+      }
+    }
+
+    // Smooth camera glide only during programmatic switches or intro tour
     if (this.camLerpActive) {
-      const alpha = Math.min(1, dt * 4.5);
+      const speed = this.tourActive ? 2.6 : 5.5;
+      const alpha = Math.min(1, dt * speed);
       this.camera.position.lerp(this.desiredCamPos, alpha);
       this.controls.target.lerp(this.desiredTarget, alpha);
       if (
-        this.camera.position.distanceTo(this.desiredCamPos) < 0.06 &&
-        this.controls.target.distanceTo(this.desiredTarget) < 0.06
+        !this.tourActive &&
+        this.camera.position.distanceTo(this.desiredCamPos) < 0.05 &&
+        this.controls.target.distanceTo(this.desiredTarget) < 0.05
       ) {
+        this.camera.position.copy(this.desiredCamPos);
+        this.controls.target.copy(this.desiredTarget);
         this.camLerpActive = false;
       }
     }
     this.controls.update();
 
-    // Smooth Day / Night lighting & 3D sky transition
+    // Smooth Day / Night Sky Dome & Lighting Crossfade
     this.nightMix += (this.targetNightMix - this.nightMix) * Math.min(1, dt * 2.5);
-    const dayBg = new THREE.Color(0xc7ecff);
-    const nightBg = new THREE.Color(0x17183b);
-    const blendedBg = dayBg.lerp(nightBg, this.nightMix);
-    (this.scene.background as THREE.Color).copy(blendedBg);
-    (this.scene.fog as THREE.FogExp2).color.copy(blendedBg);
+    (this.world.nightSkyMesh.material as THREE.MeshBasicMaterial).opacity = this.nightMix;
 
-    this.dirLight.intensity = THREE.MathUtils.lerp(1.45, 0.42, this.nightMix);
+    this.dirLight.intensity = THREE.MathUtils.lerp(1.38, 0.4, this.nightMix);
     this.dirLight.color.setHex(this.nightMix > 0.5 ? 0xa5b4fc : 0xfff7ed);
-    this.hemiLight.intensity = THREE.MathUtils.lerp(1.05, 0.48, this.nightMix);
-    this.world.bedsideLampLight.intensity = THREE.MathUtils.lerp(0.25, 2.2, this.nightMix);
-    this.world.bedsideLampBulbMat.emissiveIntensity = THREE.MathUtils.lerp(0.2, 1.35, this.nightMix);
+    this.hemiLight.intensity = THREE.MathUtils.lerp(0.92, 0.22, this.nightMix);
+    this.scene.environmentIntensity = THREE.MathUtils.lerp(0.65, 0.1, this.nightMix);
+    this.world.bedsideLampLight.intensity = THREE.MathUtils.lerp(0.3, 3.4, this.nightMix);
+    this.world.bedsideLampBulbMat.emissiveIntensity = THREE.MathUtils.lerp(0.25, 1.45, this.nightMix);
 
     this.world.sunGroup.visible = this.nightMix < 0.65;
-    this.world.sunGroup.position.y = THREE.MathUtils.lerp(4.4, -2.0, this.nightMix);
+    this.world.sunGroup.position.y = THREE.MathUtils.lerp(4.5, -2.0, this.nightMix);
     this.world.moonGroup.visible = this.nightMix > 0.35;
-    this.world.moonGroup.position.y = THREE.MathUtils.lerp(-1.5, 3.8, this.nightMix);
-    this.world.starsGroup.visible = this.nightMix > 0.4;
+    this.world.moonGroup.position.y = THREE.MathUtils.lerp(-1.5, 3.9, this.nightMix);
+    this.world.starsGroup.visible = this.nightMix > 0.35;
     this.world.starsGroup.rotation.y = elapsed * 0.04;
 
-    // Drift 3D clouds
-    this.world.cloudsGroup.rotation.y = elapsed * 0.025;
+    this.world.cloudsGroup.rotation.y = elapsed * 0.02;
+    this.world.waterMesh.position.y = 0.785 + Math.sin(elapsed * 2.8) * 0.015;
 
-    // Shimmer bathtub water
-    this.world.waterMesh.position.y = 0.73 + Math.sin(elapsed * 2.8) * 0.015;
+    // Gentle ambient floating sparkle motes
+    this.world.ambientMotes.children.forEach((m) => {
+      const ph = (m.userData.phase as number) || 0;
+      m.position.y += Math.sin(elapsed * 1.4 + ph) * dt * 0.14;
+    });
 
-    // Retro Radio speaker pulse
+    // Door knock jiggle animation for all 4 closed 3D expansion doors
+    (Object.keys(this.doorShakeTimers) as DoorId[]).forEach((id) => {
+      if (this.doorShakeTimers[id] > 0) {
+        this.doorShakeTimers[id] = Math.max(0, this.doorShakeTimers[id] - dt);
+        const leaf = this.world.doors[id]?.userData?.doorLeaf as THREE.Group | undefined;
+        if (leaf) {
+          const decay = this.doorShakeTimers[id] / 0.7;
+          leaf.rotation.y = Math.sin(elapsed * 42) * 0.1 * decay;
+          leaf.rotation.z = Math.sin(elapsed * 32) * 0.035 * decay;
+          if (this.doorShakeTimers[id] === 0) leaf.rotation.set(0, 0, 0);
+        }
+      }
+    });
+
+    // Retro Radio pulse
     if (this.radioPulseTimer > 0) {
       this.radioPulseTimer -= dt;
       const pulse = 1 + Math.sin(elapsed * 18) * 0.14;
@@ -465,7 +577,7 @@ export class SceneController {
       this.world.radioGroup.rotation.z = 0;
     }
 
-    // Plushie cuddle bounce
+    // Plushie bounce
     if (this.plushieBounceTimer > 0) {
       this.plushieBounceTimer -= dt;
       this.world.plushieGroup.position.y = 0.04 + Math.abs(Math.sin(elapsed * 10)) * 0.2;
@@ -473,7 +585,7 @@ export class SceneController {
       this.world.plushieGroup.position.y = 0.04;
     }
 
-    // Toy Car zooming circle in Playroom!
+    // Toy Car zoom
     if (this.carZoomTimer > 0) {
       this.carZoomTimer -= dt;
       this.carAngle += dt * 3.4;
@@ -485,7 +597,7 @@ export class SceneController {
       for (const w of this.world.toyCarWheels) w.rotation.z -= dt * 12;
     }
 
-    // 3D Axolotl walking movement
+    // Axolotl 3D walking
     let isWalking = false;
     if (this.walkTarget && this.currentStage > 0) {
       const diff = new THREE.Vector3().subVectors(this.walkTarget, this.axoPos);
@@ -515,7 +627,6 @@ export class SceneController {
       }
     }
 
-    // Periodic Zzz while sleeping
     if (this.axolotl.mood === "sleep" && this.currentStage > 0) {
       this.zzzTimer -= dt;
       if (this.zzzTimer <= 0) {

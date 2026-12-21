@@ -2,8 +2,10 @@ import type { Lang } from "../i18n";
 
 export type VoiceKey =
   | "greet"
+  | "intro_welcome"
   | "hatch"
   | "happy"
+  | "door_locked"
   | "eat_worm"
   | "eat_melon"
   | "eat_banana"
@@ -21,21 +23,17 @@ export type VoiceKey =
 
 export interface VoiceManifestEntry {
   key: VoiceKey;
-  /** Flip to true once the daughter's .mp3/.wav file is placed in public/audio/voice/{cz|en}/ */
   available: boolean;
   ext: "mp3" | "wav";
   descriptionCz: string;
 }
 
-/**
- * Ready-to-drop-in manifest for the 7-year-old co-creator's voice acting!
- * Drop files into public/audio/voice/cz/{key}.mp3 and public/audio/voice/en/{key}.mp3
- * and set available: true. Zero code rewrite needed.
- */
 export const VOICE_MANIFEST: Record<VoiceKey, VoiceManifestEntry> = {
   greet: { key: "greet", available: false, ext: "mp3", descriptionCz: "Ahoj! Pojď si hrát!" },
+  intro_welcome: { key: "intro_welcome", available: false, ext: "mp3", descriptionCz: "Vítej v mém domečku Axo Paxo!" },
   hatch: { key: "hatch", available: false, ext: "mp3", descriptionCz: "Jééé, už jsem tady!" },
   happy: { key: "happy", available: false, ext: "mp3", descriptionCz: "Veselé zachichotání" },
+  door_locked: { key: "door_locked", available: false, ext: "mp3", descriptionCz: "Ťuk ťuk! Tady brzy otevřeme!" },
   eat_worm: { key: "eat_worm", available: false, ext: "mp3", descriptionCz: "Mňam, žížalka!" },
   eat_melon: { key: "eat_melon", available: false, ext: "mp3", descriptionCz: "Sladký meloun!" },
   eat_banana: { key: "eat_banana", available: false, ext: "mp3", descriptionCz: "Banánek!" },
@@ -98,13 +96,19 @@ export class AudioManager {
   private playFallbackVoiceSynth(key: VoiceKey): void {
     if (key.startsWith("sing_")) {
       const idx = Number(key.split("_")[1]) - 1;
-      const freqs = [523.25, 587.33, 659.25, 698.46, 783.99]; // C5 D5 E5 F5 G5
+      const freqs = [523.25, 587.33, 659.25, 698.46, 783.99];
       this.playSingNote(freqs[idx] ?? 523.25);
       return;
     }
     switch (key) {
       case "hatch":
-        this.playMelody([523.25, 659.25, 783.99, 1046.5], 0.11, "triangle", 0.16);
+        this.playMelody([523.25, 659.25, 783.99, 1046.5], 0.11, "triangle", 0.15);
+        break;
+      case "intro_welcome":
+        this.playMelody([523.25, 659.25, 783.99], 0.12, "sine", 0.1);
+        break;
+      case "door_locked":
+        this.playDoorKnock();
         break;
       case "eat_worm":
       case "eat_melon":
@@ -151,6 +155,22 @@ export class AudioManager {
 
   playMelody(notes: number[], step = 0.12, type: OscillatorType = "sine", volume = 0.12): void {
     notes.forEach((n, i) => this.playTone(n, step * 1.4, type, volume, i * step));
+  }
+
+  playDoorKnock(): void {
+    // Soft playful wooden knock-knock + sparkle chime
+    this.playTone(190, 0.06, "triangle", 0.18, 0);
+    this.playTone(165, 0.06, "triangle", 0.16, 0.13);
+    this.playTone(784, 0.14, "sine", 0.08, 0.28);
+  }
+
+  playTourChime(step: number): void {
+    const notes = [523.25, 587.33, 659.25, 783.99, 880.0];
+    this.playTone(notes[step % notes.length], 0.22, "sine", 0.09);
+  }
+
+  playHintChime(): void {
+    this.playMelody([659.25, 880.0], 0.08, "sine", 0.11);
   }
 
   playEggTap(): void {
