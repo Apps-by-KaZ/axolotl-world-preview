@@ -1,249 +1,393 @@
 import * as THREE from "three";
 
+function configureTex(tex: THREE.CanvasTexture, repeatX = 1, repeatY = 1, srgb = true): THREE.CanvasTexture {
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
+  if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 export interface PBRTexPair {
   map: THREE.CanvasTexture;
   bumpMap: THREE.CanvasTexture;
 }
 
-export function makeWoodPlankTextures(c1: string, c2: string, grain: string): PBRTexPair {
-  const size = 512;
-  const colCanvas = document.createElement("canvas");
-  colCanvas.width = colCanvas.height = size;
-  const ctx = colCanvas.getContext("2d")!;
+/** Smooth pastel ceramic bathroom/pool tiles with soft grout bevel & subtle warm porcelain sheen. */
+export function makeCeramicTileTextures(
+  baseHex: string,
+  altHex: string,
+  groutHex = "#dce6ef",
+  repeatX = 4,
+  repeatY = 4
+): PBRTexPair {
+  const size = 256;
+  const cMap = document.createElement("canvas");
+  cMap.width = cMap.height = size;
+  const ctx = cMap.getContext("2d")!;
 
-  const bumpCanvas = document.createElement("canvas");
-  bumpCanvas.width = bumpCanvas.height = size;
-  const bctx = bumpCanvas.getContext("2d")!;
+  const cBump = document.createElement("canvas");
+  cBump.width = cBump.height = size;
+  const bctx = cBump.getContext("2d")!;
 
-  bctx.fillStyle = "#b8b8b8";
-  bctx.fillRect(0, 0, size, size);
-
-  const plankH = 64;
-  for (let row = 0; row < size / plankH; row++) {
-    const y = row * plankH;
-    const grad = ctx.createLinearGradient(0, y, 0, y + plankH);
-    grad.addColorStop(0, row % 2 === 0 ? c1 : c2);
-    grad.addColorStop(1, row % 2 === 0 ? c2 : c1);
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, y, size, plankH);
-
-    // Subtle organic wood grain streaks
-    ctx.fillStyle = grain;
-    for (let g = 0; g < 18; g++) {
-      ctx.globalAlpha = 0.08 + (g % 3) * 0.04;
-      const gy = y + 4 + ((g * 19) % (plankH - 8));
-      ctx.fillRect((g * 73) % size, gy, 110 + (g % 4) * 35, 2);
-    }
-    ctx.globalAlpha = 1;
-
-    // Plank seam bevels (color + bump)
-    ctx.fillStyle = "rgba(92, 55, 24, 0.22)";
-    ctx.fillRect(0, y, size, 3);
-    ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
-    ctx.fillRect(0, y + 3, size, 2);
-
-    bctx.fillStyle = "#303030";
-    bctx.fillRect(0, y, size, 3);
-    bctx.fillStyle = "#e0e0e0";
-    bctx.fillRect(0, y + 3, size, 2);
-
-    // Staggered vertical joint
-    const jointX = ((row * 179 + 96) % (size - 80)) + 40;
-    ctx.fillStyle = "rgba(92, 55, 24, 0.2)";
-    ctx.fillRect(jointX, y, 3, plankH);
-    bctx.fillStyle = "#404040";
-    bctx.fillRect(jointX, y, 3, plankH);
-  }
-
-  const map = new THREE.CanvasTexture(colCanvas);
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.repeat.set(2, 2);
-  map.colorSpace = THREE.SRGBColorSpace;
-
-  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
-  bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
-  bumpMap.repeat.set(2, 2);
-
-  return { map, bumpMap };
-}
-
-export function makeCeramicTileTextures(c1: string, c2: string, grout = "#b9d6dc"): PBRTexPair {
-  const size = 512;
-  const colCanvas = document.createElement("canvas");
-  colCanvas.width = colCanvas.height = size;
-  const ctx = colCanvas.getContext("2d")!;
-
-  const bumpCanvas = document.createElement("canvas");
-  bumpCanvas.width = bumpCanvas.height = size;
-  const bctx = bumpCanvas.getContext("2d")!;
-
-  ctx.fillStyle = grout;
+  ctx.fillStyle = groutHex;
   ctx.fillRect(0, 0, size, size);
-  bctx.fillStyle = "#282828";
+  bctx.fillStyle = "#5a5a5a";
   bctx.fillRect(0, 0, size, size);
 
   const cells = 4;
-  const cell = size / cells;
-  const pad = 6;
+  const step = size / cells;
+  const pad = 4;
   for (let y = 0; y < cells; y++) {
     for (let x = 0; x < cells; x++) {
-      const tx = x * cell + pad;
-      const ty = y * cell + pad;
-      const tw = cell - pad * 2;
-      const th = cell - pad * 2;
+      const px = x * step + pad;
+      const py = y * step + pad;
+      const w = step - pad * 2;
+      const h = step - pad * 2;
 
-      const grad = ctx.createLinearGradient(tx, ty, tx + tw, ty + th);
-      const base = (x + y) % 2 === 0 ? c1 : c2;
-      grad.addColorStop(0, "#ffffff");
-      grad.addColorStop(0.18, base);
-      grad.addColorStop(1, base);
-      ctx.fillStyle = grad;
+      ctx.fillStyle = (x + y) % 2 === 0 ? baseHex : altHex;
       ctx.beginPath();
-      ctx.roundRect(tx, ty, tw, th, 14);
+      ctx.roundRect(px, py, w, h, 8);
       ctx.fill();
 
-      // Subtle glossy highlight
-      ctx.fillStyle = "rgba(255,255,255,0.28)";
+      ctx.fillStyle = "rgba(255,255,255,0.22)";
       ctx.beginPath();
-      ctx.roundRect(tx + 8, ty + 8, tw - 24, 14, 7);
+      ctx.roundRect(px + 4, py + 4, w - 8, h * 0.3, 6);
       ctx.fill();
 
-      bctx.fillStyle = "#e6e6e6";
+      ctx.fillStyle = "rgba(70,60,90,0.06)";
+      ctx.beginPath();
+      ctx.roundRect(px + 3, py + h * 0.78, w - 6, h * 0.18, 5);
+      ctx.fill();
+
+      bctx.fillStyle = "#efefef";
       bctx.beginPath();
-      bctx.roundRect(tx, ty, tw, th, 14);
+      bctx.roundRect(px, py, w, h, 8);
       bctx.fill();
     }
   }
 
-  const map = new THREE.CanvasTexture(colCanvas);
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.repeat.set(2, 2);
-  map.colorSpace = THREE.SRGBColorSpace;
-
-  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
-  bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
-  bumpMap.repeat.set(2, 2);
-
-  return { map, bumpMap };
+  return {
+    map: configureTex(new THREE.CanvasTexture(cMap), repeatX, repeatY, true),
+    bumpMap: configureTex(new THREE.CanvasTexture(cBump), repeatX, repeatY, false)
+  };
 }
 
-export function makeWallpaperTexture(style: "waves" | "wainscot" | "stars" | "dots"): THREE.CanvasTexture {
-  const size = 512;
+/** Warm cozy hardwood planks with alternating plank tones, organic grain, and soft bevel seams. */
+export function makeWoodPlankTextures(
+  baseHex: string,
+  altHex: string,
+  grainHex: string,
+  repeatX = 3,
+  repeatY = 3
+): PBRTexPair {
+  const size = 256;
+  const cMap = document.createElement("canvas");
+  cMap.width = cMap.height = size;
+  const ctx = cMap.getContext("2d")!;
+
+  const cBump = document.createElement("canvas");
+  cBump.width = cBump.height = size;
+  const bctx = cBump.getContext("2d")!;
+
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, size, size);
+  bctx.fillStyle = "#d4d4d4";
+  bctx.fillRect(0, 0, size, size);
+
+  const planks = 4;
+  const ph = size / planks;
+  for (let i = 0; i < planks; i++) {
+    const y = i * ph;
+    ctx.fillStyle = i % 2 === 0 ? baseHex : altHex;
+    ctx.fillRect(0, y, size, ph);
+
+    ctx.strokeStyle = grainHex;
+    ctx.globalAlpha = 0.2;
+    ctx.lineWidth = 1.4;
+    for (let g = 0; g < 6; g++) {
+      const gy = y + 6 + g * ((ph - 12) / 5);
+      ctx.beginPath();
+      ctx.moveTo(0, gy);
+      for (let x = 0; x <= size; x += 32) {
+        ctx.lineTo(x, gy + Math.sin(x * 0.04 + i * 2.1 + g) * 2.3);
+      }
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.fillStyle = "rgba(85, 58, 42, 0.2)";
+    ctx.fillRect(0, y, size, 2.2);
+    bctx.fillStyle = "#6e6e6e";
+    bctx.fillRect(0, y, size, 2.5);
+
+    const jointX = ((i * 89 + 44) % 210) + 22;
+    ctx.fillRect(jointX, y, 2, ph);
+    bctx.fillRect(jointX, y, 2.2, ph);
+  }
+
+  return {
+    map: configureTex(new THREE.CanvasTexture(cMap), repeatX, repeatY, true),
+    bumpMap: configureTex(new THREE.CanvasTexture(cBump), repeatX, repeatY, false)
+  };
+}
+
+/**
+ * Cozy nursery wallpaper with BAKED soft Ambient Occlusion (AO) shading gradients:
+ * warm darker gradient along the bottom (where wall meets floor) and subtle corner vignette
+ * so every room feels deeply dimensional and cozy like Animal Crossing / Toca Life 3D!
+ */
+export function makeWallpaperTexture(
+  theme: "dots" | "wainscot" | "stars" | "waves",
+  repeatX = 2,
+  repeatY = 1
+): THREE.CanvasTexture {
+  const size = 256;
   const c = document.createElement("canvas");
   c.width = c.height = size;
   const ctx = c.getContext("2d")!;
 
-  if (style === "waves") {
-    const g = ctx.createLinearGradient(0, 0, 0, size);
-    g.addColorStop(0, "#cfe6ea");
-    g.addColorStop(1, "#b6d8de");
-    ctx.fillStyle = g;
+  if (theme === "dots") {
+    ctx.fillStyle = "#e6efe4";
     ctx.fillRect(0, 0, size, size);
-    ctx.strokeStyle = "rgba(56, 189, 248, 0.22)";
-    ctx.lineWidth = 5;
-    for (let y = 32; y < size; y += 56) {
+    const colors = ["#f7a8c4", "#fde047", "#93c5fd", "#c4b5fd", "#fdba74"];
+    let idx = 0;
+    for (let y = 24; y < size; y += 52) {
+      for (let x = 24; x < size; x += 52) {
+        ctx.fillStyle = colors[idx++ % colors.length];
+        ctx.globalAlpha = 0.34;
+        ctx.beginPath();
+        ctx.arc(x + ((y / 52) % 2) * 18, y, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+  } else if (theme === "wainscot") {
+    ctx.fillStyle = "#f2e4d3";
+    ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = "#e6cfa8";
+    ctx.globalAlpha = 0.32;
+    for (let x = 0; x < size; x += 32) {
+      ctx.fillRect(x, 0, 14, size * 0.62);
+    }
+    ctx.globalAlpha = 1;
+    // Soft beadboard lower paneling
+    ctx.fillStyle = "#e4d2bc";
+    ctx.fillRect(0, size * 0.62, size, size * 0.38);
+    ctx.fillStyle = "rgba(130, 95, 70, 0.14)";
+    ctx.fillRect(0, size * 0.62, size, 4);
+    for (let x = 0; x < size; x += 24) {
+      ctx.fillRect(x, size * 0.64, 2, size * 0.36);
+    }
+  } else if (theme === "stars") {
+    ctx.fillStyle = "#e4dbf0";
+    ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = "#f7cf6a";
+    ctx.globalAlpha = 0.42;
+    const pts: [number, number, number][] = [
+      [38, 42, 9], [122, 34, 6], [204, 58, 10],
+      [74, 118, 7], [166, 132, 9], [230, 166, 6],
+      [44, 198, 8], [134, 214, 10], [210, 224, 7]
+    ];
+    for (const [cx, cy, r] of pts) {
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = (i * Math.PI) / 5 - Math.PI / 2;
+        const rad = i % 2 === 0 ? r : r * 0.44;
+        const px = cx + Math.cos(a) * rad;
+        const py = cy + Math.sin(a) * rad;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  } else {
+    ctx.fillStyle = "#d9ebf0";
+    ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = "#8bc3d6";
+    ctx.globalAlpha = 0.32;
+    ctx.lineWidth = 4;
+    for (let y = 26; y < size; y += 44) {
       ctx.beginPath();
       for (let x = 0; x <= size; x += 16) {
-        const wy = y + Math.sin((x / size) * Math.PI * 6) * 10;
+        const wy = y + Math.sin((x / size) * Math.PI * 4) * 7;
         if (x === 0) ctx.moveTo(x, wy);
         else ctx.lineTo(x, wy);
       }
       ctx.stroke();
     }
-  } else if (style === "wainscot") {
-    ctx.fillStyle = "#f1dfc0";
-    ctx.fillRect(0, 0, size, size);
-    ctx.fillStyle = "rgba(217, 140, 60, 0.16)";
-    for (let x = 0; x < size; x += 48) {
-      ctx.fillRect(x, 0, 22, size);
-    }
-    ctx.fillStyle = "#e8cfa4";
-    ctx.fillRect(0, size * 0.62, size, size * 0.38);
-    ctx.fillStyle = "#f59e0b";
-    ctx.globalAlpha = 0.25;
-    ctx.fillRect(0, size * 0.62, size, 8);
     ctx.globalAlpha = 1;
-  } else if (style === "stars") {
-    const g = ctx.createLinearGradient(0, 0, 0, size);
-    g.addColorStop(0, "#ddd2ee");
-    g.addColorStop(1, "#cfc0e6");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, size, size);
-    ctx.fillStyle = "rgba(167, 139, 250, 0.28)";
-    for (let i = 0; i < 28; i++) {
-      const sx = (i * 97 + 31) % size;
-      const sy = (i * 131 + 23) % size;
-      const r = 6 + (i % 3) * 4;
-      ctx.beginPath();
-      ctx.arc(sx, sy, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  } else {
-    ctx.fillStyle = "#d4e8d4";
-    ctx.fillRect(0, 0, size, size);
-    const cols = ["rgba(244,114,182,0.22)", "rgba(56,189,248,0.22)", "rgba(250,204,21,0.26)"];
-    for (let y = 32; y < size; y += 64) {
-      for (let x = 32; x < size; x += 64) {
-        ctx.fillStyle = cols[(x + y) % cols.length];
-        ctx.beginPath();
-        ctx.arc(x + ((y / 64) % 2) * 24, y, 12, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
   }
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  // BAKED SOFT AMBIENT OCCLUSION (warm bottom wall-to-floor shadow + gentle corner vignette)
+  const aoVert = ctx.createLinearGradient(0, 0, 0, size);
+  aoVert.addColorStop(0.0, "rgba(255, 252, 245, 0.12)");
+  aoVert.addColorStop(0.55, "rgba(120, 82, 98, 0.0)");
+  aoVert.addColorStop(0.84, "rgba(105, 72, 92, 0.11)");
+  aoVert.addColorStop(1.0, "rgba(85, 52, 74, 0.25)");
+  ctx.fillStyle = aoVert;
+  ctx.fillRect(0, 0, size, size);
+
+  const aoHoriz = ctx.createLinearGradient(0, 0, size, 0);
+  aoHoriz.addColorStop(0.0, "rgba(95, 65, 86, 0.10)");
+  aoHoriz.addColorStop(0.14, "rgba(95, 65, 86, 0.0)");
+  aoHoriz.addColorStop(0.86, "rgba(95, 65, 86, 0.0)");
+  aoHoriz.addColorStop(1.0, "rgba(95, 65, 86, 0.10)");
+  ctx.fillStyle = aoHoriz;
+  ctx.fillRect(0, 0, size, size);
+
+  return configureTex(new THREE.CanvasTexture(c), repeatX, repeatY, true);
 }
 
-export function makeFabricTexture(base: string, stripe: string): PBRTexPair {
+/** Soft plush woven fabric texture for rugs, pillows, and plush upholstery. */
+export function makeFabricTexture(baseHex: string, dotHex: string, repeat = 3): THREE.CanvasTexture {
+  const size = 128;
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const ctx = c.getContext("2d")!;
+
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, size, size);
+
+  ctx.fillStyle = "rgba(255,255,255,0.14)";
+  for (let y = 0; y < size; y += 8) ctx.fillRect(0, y, size, 2);
+  ctx.fillStyle = "rgba(80,50,70,0.05)";
+  for (let x = 0; x < size; x += 8) ctx.fillRect(x, 0, 2, size);
+
+  ctx.fillStyle = dotHex;
+  ctx.globalAlpha = 0.25;
+  for (let y = 16; y < size; y += 32) {
+    for (let x = 16; x < size; x += 32) {
+      ctx.beginPath();
+      ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+
+  return configureTex(new THREE.CanvasTexture(c), repeat, repeat, true);
+}
+
+/** Soft stitched diamond-quilted duvet texture for the bedroom bed! */
+export function makeQuiltTexture(baseHex: string, stitchHex = "#f5d0dc"): THREE.CanvasTexture {
   const size = 256;
   const c = document.createElement("canvas");
   c.width = c.height = size;
   const ctx = c.getContext("2d")!;
-  ctx.fillStyle = base;
+
+  ctx.fillStyle = baseHex;
   ctx.fillRect(0, 0, size, size);
 
-  const b = document.createElement("canvas");
-  b.width = b.height = size;
-  const bctx = b.getContext("2d")!;
-  bctx.fillStyle = "#888888";
-  bctx.fillRect(0, 0, size, size);
-
-  // Subtle woven cross-hatch micro-texture
-  ctx.fillStyle = stripe;
-  for (let i = 0; i < size; i += 8) {
-    ctx.globalAlpha = 0.12;
-    ctx.fillRect(i, 0, 2, size);
-    ctx.fillRect(0, i, size, 2);
-    bctx.fillStyle = "#b0b0b0";
-    bctx.fillRect(i, 0, 3, size);
-    bctx.fillStyle = "#686868";
-    bctx.fillRect(0, i, size, 2);
+  const step = 64;
+  for (let y = -step; y < size + step; y += step) {
+    for (let x = -step; x < size + step; x += step) {
+      const g = ctx.createRadialGradient(x + step * 0.5, y + step * 0.5, 4, x + step * 0.5, y + step * 0.5, step * 0.55);
+      g.addColorStop(0, "rgba(255,255,255,0.24)");
+      g.addColorStop(1, "rgba(120,60,90,0.09)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(x + step * 0.5, y);
+      ctx.lineTo(x + step, y + step * 0.5);
+      ctx.lineTo(x + step * 0.5, y + step);
+      ctx.lineTo(x, y + step * 0.5);
+      ctx.closePath();
+      ctx.fill();
+    }
   }
-  ctx.globalAlpha = 1;
 
-  const map = new THREE.CanvasTexture(c);
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.repeat.set(3, 3);
-  map.colorSpace = THREE.SRGBColorSpace;
+  ctx.strokeStyle = stitchHex;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([5, 4]);
+  for (let i = -size; i < size * 2; i += step) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i + size, size);
+    ctx.stroke();
 
-  const bumpMap = new THREE.CanvasTexture(b);
-  bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
-  bumpMap.repeat.set(3, 3);
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i - size, size);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
 
-  return { map, bumpMap };
+  return configureTex(new THREE.CanvasTexture(c), 2, 2, true);
 }
 
+/** Woven vintage speaker grille mesh texture for the sculpted retro radio! */
+export function makeSpeakerGrilleTexture(): THREE.CanvasTexture {
+  const size = 128;
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const ctx = c.getContext("2d")!;
+
+  ctx.fillStyle = "#3a3142";
+  ctx.fillRect(0, 0, size, size);
+
+  for (let y = 6; y < size; y += 10) {
+    for (let x = 6; x < size; x += 10) {
+      ctx.fillStyle = "#1f1926";
+      ctx.beginPath();
+      ctx.arc(x + ((y / 10) % 2) * 4, y, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  const g = ctx.createRadialGradient(64, 64, 8, 64, 64, 62);
+  g.addColorStop(0, "rgba(255, 224, 185, 0.16)");
+  g.addColorStop(0.7, "rgba(0, 0, 0, 0.0)");
+  g.addColorStop(1, "rgba(0, 0, 0, 0.38)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/** Cute pastel floral fabric texture for the sundress! */
+export function makeFloralSundressTexture(): THREE.CanvasTexture {
+  const size = 256;
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const ctx = c.getContext("2d")!;
+
+  ctx.fillStyle = "#fda4af";
+  ctx.fillRect(0, 0, size, size);
+
+  const flowers: [number, number, string][] = [
+    [36, 36, "#fff7ed"], [118, 48, "#fef08a"], [206, 38, "#ffffff"],
+    [76, 114, "#ffffff"], [168, 120, "#fef08a"], [232, 134, "#fff7ed"],
+    [38, 198, "#fef08a"], [126, 206, "#ffffff"], [210, 202, "#fff7ed"]
+  ];
+  for (const [fx, fy, petalCol] of flowers) {
+    ctx.fillStyle = petalCol;
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(fx + Math.cos(a) * 9, fy + Math.sin(a) * 9, 6.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = "#fbbf24";
+    ctx.beginPath();
+    ctx.arc(fx, fy, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  return configureTex(new THREE.CanvasTexture(c), 2, 1, true);
+}
+
+/** Cute glossy circular door plaque texture showing what future room lies behind a door. */
 export function makeDoorPlaqueTexture(emoji: string, bg1: string, bg2: string): THREE.CanvasTexture {
   const size = 256;
   const c = document.createElement("canvas");
   c.width = c.height = size;
   const ctx = c.getContext("2d")!;
 
-  const g = ctx.createRadialGradient(90, 80, 20, 128, 128, 124);
+  const g = ctx.createLinearGradient(0, 0, size, size);
   g.addColorStop(0, bg1);
   g.addColorStop(1, bg2);
   ctx.fillStyle = g;
@@ -251,37 +395,43 @@ export function makeDoorPlaqueTexture(emoji: string, bg1: string, bg2: string): 
   ctx.arc(128, 128, 118, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.lineWidth = 12;
-  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = "rgba(255,255,255,0.85)";
   ctx.stroke();
 
-  ctx.font = "116px system-ui, sans-serif";
+  ctx.font = "110px system-ui, Apple Color Emoji, Segoe UI Emoji, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(emoji, 128, 138);
+  ctx.fillText(emoji, 128, 136);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
+/** Framed nursery wall painting texture. */
 export function makeArtCanvasTexture(kind: "rainbow" | "fish" | "sun" | "heart"): THREE.CanvasTexture {
   const c = document.createElement("canvas");
   c.width = 256;
   c.height = 192;
   const ctx = c.getContext("2d")!;
-  ctx.fillStyle = "#fffdf7";
-  ctx.fillRect(0, 0, 256, 192);
 
   if (kind === "rainbow") {
-    const cols = ["#fb7185", "#fbbf24", "#34d399", "#38bdf8", "#a78bfa"];
+    ctx.fillStyle = "#fff1f2";
+    ctx.fillRect(0, 0, 256, 192);
+    const cols = ["#f472b6", "#fb923c", "#facc15", "#4ade80", "#60a5fa"];
     cols.forEach((col, i) => {
       ctx.strokeStyle = col;
       ctx.lineWidth = 14;
       ctx.beginPath();
-      ctx.arc(128, 160, 102 - i * 15, Math.PI, 0);
+      ctx.arc(128, 154, 96 - i * 14, Math.PI, 0);
       ctx.stroke();
     });
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(48, 154, 24, 0, Math.PI * 2);
+    ctx.arc(208, 154, 24, 0, Math.PI * 2);
+    ctx.fill();
   } else if (kind === "fish") {
     ctx.fillStyle = "#e0f2fe";
     ctx.fillRect(0, 0, 256, 192);
