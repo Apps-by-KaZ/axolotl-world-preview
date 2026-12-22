@@ -299,8 +299,8 @@ export class AxolotlModel {
   constructor() {
     // Soft grounded contact shadow
     const shadow = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.32, 1.32),
-      new THREE.MeshBasicMaterial({ map: makeSoftShadowTexture(), transparent: true, depthWrite: false, opacity: 0.72 })
+      new THREE.PlaneGeometry(1.48, 1.48),
+      new THREE.MeshBasicMaterial({ map: makeSoftShadowTexture(), transparent: true, depthWrite: false, opacity: 0.90 })
     );
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = 0.015;
@@ -872,8 +872,8 @@ export class AxolotlModel {
     // -------------------------------------------------------------------------
     const wedBody = new THREE.Group();
     const satinMat = new THREE.MeshPhysicalMaterial({
-      color: 0xfff8f2,
-      roughness: 0.26,
+      color: 0xfef4ea,
+      roughness: 0.34,
       clearcoat: 0.38,
       sheen: 0.75,
       sheenColor: new THREE.Color(0xffe4ef),
@@ -918,9 +918,9 @@ export class AxolotlModel {
           [0.39, 0.44],
           [0.358, 0.52]
         ],
-        52,
+        56,
         16,
-        0.032
+        0.044
       ),
       satinMat
     );

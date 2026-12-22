@@ -206,7 +206,7 @@ export function resolveWorldCollision(
 function addContactShadow(parent: THREE.Object3D, x: number, z: number, sx: number, sz: number, tex: THREE.Texture): void {
   const m = new THREE.Mesh(
     new THREE.PlaneGeometry(sx, sz),
-    new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.62, depthWrite: false })
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.74, depthWrite: false })
   );
   m.rotation.x = -Math.PI / 2;
   m.position.set(x, 0.052, z);
@@ -569,14 +569,12 @@ export function buildWorld(): WorldRefs {
     // Soft rounded baseboard molding
     const base = new THREE.Mesh(new RoundedBoxGeometry(w + 0.05, 0.14, d + 0.06, 3, 0.035), creamTrimMat);
     base.position.y = 0.07;
-    base.userData.noContour = true;
     g.add(base);
 
     // Soft rounded top cap molding (cushiony dollhouse silhouette!)
     const cap = new THREE.Mesh(new RoundedBoxGeometry(w + 0.07, 0.10, d + 0.08, 4, 0.045), creamTrimMat);
     cap.position.y = h + 0.02;
     cap.castShadow = true;
-    cap.userData.noContour = true;
     g.add(cap);
 
     root.add(g);
@@ -1849,7 +1847,7 @@ export function buildWorld(): WorldRefs {
   // Lush Layered 3D Garden Bushes, Flowers & Smooth Stepping Stones!
   const bushMat1 = new THREE.MeshPhysicalMaterial({ color: 0x4ade80, roughness: 0.72, sheen: 0.3 });
   const bushMat2 = new THREE.MeshPhysicalMaterial({ color: 0x22c55e, roughness: 0.76, sheen: 0.3 });
-  const bushSpots: [number, number][] = [[-0.5, -1.95], [2.05, 1.85], [-1.55, 1.95]];
+  const bushSpots: [number, number][] = [[0.45, -1.95], [2.05, 1.85], [-1.55, 1.95]];
   for (const [bx, bz] of bushSpots) {
     const bGroup = new THREE.Group();
     bGroup.position.set(bx, 0.04, bz);
@@ -1892,6 +1890,243 @@ export function buildWorld(): WorldRefs {
     stone.position.set(-0.6 + i * 0.56, 0.05, -0.15 + (i % 2) * 0.14);
     stone.receiveShadow = true;
     gardenGroup.add(stone);
+  }
+
+  // ========================================================
+  // LUSH 3D GARDEN EXPANSION: SCULPTED TREES, ROLLING HILLS, POND, BENCH & 3D FLOWERS!
+  // ========================================================
+  const buildSculptedTree = (
+    style: "oak" | "blossom" | "apple" | "cypress",
+    sc = 1.0
+  ): THREE.Group => {
+    const tg = new THREE.Group();
+    const barkMat = new THREE.MeshStandardMaterial({ color: 0x8b5e3c, roughness: 0.85 });
+
+    // Tapered organic trunk with subtle root flare (LatheGeometry)
+    const trunkH = style === "cypress" ? 1.55 : 1.75;
+    const trunkProfile = [
+      new THREE.Vector2(0.24, 0.0),
+      new THREE.Vector2(0.17, 0.25),
+      new THREE.Vector2(0.13, trunkH * 0.65),
+      new THREE.Vector2(0.10, trunkH)
+    ];
+    const trunk = new THREE.Mesh(new THREE.LatheGeometry(trunkProfile, 16), barkMat);
+    trunk.castShadow = true;
+    trunk.receiveShadow = true;
+    tg.add(trunk);
+
+    // 2 cute angled wooden branches
+    if (style !== "cypress") {
+      for (const s of [-1, 1]) {
+        const br = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.55, 6, 10), barkMat);
+        br.position.set(s * 0.22, trunkH * 0.72, s * 0.08);
+        br.rotation.z = -s * 0.65;
+        br.castShadow = true;
+        tg.add(br);
+      }
+    }
+
+    // Layered multi-puff sculpted canopy
+    const palette =
+      style === "blossom"
+        ? [0xf9a8d4, 0xfbcfe8, 0xf472b6]
+        : style === "apple"
+          ? [0x4ade80, 0x22c55e, 0x65a30d]
+          : style === "cypress"
+            ? [0x16a34a, 0x15803d, 0x22c55e]
+            : [0x34d399, 0x22c55e, 0x16a34a];
+    const mats = palette.map((c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.74, sheen: 0.28 }));
+
+    if (style === "cypress") {
+      const tiers: [number, number, number][] = [
+        [1.15, 0.58, 0.95], [1.85, 0.48, 0.95], [2.45, 0.36, 0.95], [2.95, 0.22, 0.95]
+      ];
+      tiers.forEach(([y, r, sy], i) => {
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), mats[i % mats.length]);
+        puff.scale.set(1, sy, 1);
+        puff.position.set(0, y, 0);
+        puff.castShadow = true;
+        tg.add(puff);
+      });
+    } else {
+      const puffs: [number, number, number, number][] = [
+        [0, trunkH + 0.58, 0, 0.76],
+        [-0.58, trunkH + 0.30, 0.18, 0.56],
+        [0.58, trunkH + 0.32, -0.14, 0.58],
+        [0.08, trunkH + 0.28, 0.54, 0.54],
+        [-0.12, trunkH + 0.30, -0.52, 0.55],
+        [0.24, trunkH + 0.88, 0.12, 0.48]
+      ];
+      puffs.forEach(([px, py, pz, r], i) => {
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), mats[i % mats.length]);
+        puff.position.set(px, py, pz);
+        puff.castShadow = true;
+        tg.add(puff);
+      });
+    }
+
+    // Tiny glossy red apples or pink blossom dots
+    if (style === "apple" || style === "blossom") {
+      const accentMat = new THREE.MeshPhysicalMaterial({
+        color: style === "apple" ? 0xef4444 : 0xfff1f2,
+        roughness: 0.22,
+        clearcoat: 0.6
+      });
+      const dots: [number, number, number][] = [
+        [-0.45, trunkH + 0.35, 0.52], [0.48, trunkH + 0.42, 0.38],
+        [0.05, trunkH + 0.15, 0.72], [-0.55, trunkH + 0.52, -0.18],
+        [0.35, trunkH + 0.75, -0.35]
+      ];
+      for (const [dx, dy, dz] of dots) {
+        const d = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), accentMat);
+        d.position.set(dx, dy, dz);
+        tg.add(d);
+      }
+    }
+
+    tg.scale.setScalar(sc);
+    return tg;
+  };
+
+  // Rolling 3D Green Hills & Deep Meadow Landscape Beyond the Picket Fence!
+  const hillMat1 = new THREE.MeshStandardMaterial({ color: 0x6cc464, roughness: 0.88 });
+  const hillMat2 = new THREE.MeshStandardMaterial({ color: 0x5ab85e, roughness: 0.9 });
+  const hillMat3 = new THREE.MeshStandardMaterial({ color: 0x82d173, roughness: 0.86 });
+
+  const meadowBase = new THREE.Mesh(new RoundedBoxGeometry(9.6, 0.56, 12.2, 4, 0.22), hillMat1);
+  meadowBase.position.set(2.3, -0.32, -0.2);
+  meadowBase.receiveShadow = true;
+  meadowBase.userData.noContour = true;
+  gardenGroup.add(meadowBase);
+
+  const hills: [number, number, number, number, number, number][] = [
+    [4.6, -0.15, -3.2, 3.2, 1.35, 2.8],
+    [5.4, -0.15, 0.8, 2.9, 1.15, 3.1],
+    [3.8, -0.15, 4.1, 3.0, 0.95, 2.2],
+    [0.2, -0.15, -4.4, 3.4, 1.25, 2.2],
+    [-1.4, -0.15, 4.4, 2.6, 0.85, 1.9]
+  ];
+  hills.forEach(([hx, hy, hz, rx, ry, rz], i) => {
+    const hill = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55),
+      i % 3 === 0 ? hillMat2 : i % 3 === 1 ? hillMat3 : hillMat1
+    );
+    hill.scale.set(rx, ry, rz);
+    hill.position.set(hx, hy, hz);
+    hill.receiveShadow = true;
+    hill.userData.noContour = true;
+    gardenGroup.add(hill);
+  });
+
+  // 7 Lush Sculpted 3D Trees framing the garden & rolling hills!
+  const treeSpecs: [number, number, "oak" | "blossom" | "apple" | "cypress", number][] = [
+    [2.95, -2.95, "oak", 1.15],
+    [-1.05, -3.15, "blossom", 1.05],
+    [3.35, 1.45, "apple", 1.02],
+    [4.65, -1.05, "cypress", 1.18],
+    [3.85, 3.15, "oak", 0.98],
+    [-2.45, 3.95, "blossom", 0.88],
+    [4.95, -3.55, "oak", 1.25]
+  ];
+  for (const [tx, tz, style, sc] of treeSpecs) {
+    const tree = buildSculptedTree(style, sc);
+    tree.position.set(tx, 0.02, tz);
+    gardenGroup.add(tree);
+    addContactShadow(gardenGroup, tx, tz, 1.9 * sc, 1.9 * sc, shadowTex);
+  }
+
+  // Decorative Glistening Mini Garden Pond with River Stones & Pink Lotus!
+  const pondGroup = new THREE.Group();
+  pondGroup.position.set(3.45, 0.04, -0.35);
+  const pondWater = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.88, 0.85, 0.05, 28),
+    new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.16, roughness: 0.08, clearcoat: 1.0 })
+  );
+  pondWater.scale.set(1.1, 1, 0.82);
+  pondWater.userData.noContour = true;
+  pondGroup.add(pondWater);
+
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.82 });
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const st = new THREE.Mesh(new THREE.SphereGeometry(0.14 + (i % 3) * 0.03, 12, 10), stoneMat);
+    st.scale.set(1.15, 0.58, 0.95);
+    st.position.set(Math.cos(a) * 0.96, 0.05, Math.sin(a) * 0.72);
+    st.castShadow = true;
+    pondGroup.add(st);
+  }
+  const lilyPad = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.22, 0.22, 0.02, 20),
+    new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.5 })
+  );
+  lilyPad.position.set(-0.22, 0.04, 0.10);
+  const lotus = new THREE.Mesh(
+    new THREE.SphereGeometry(0.10, 12, 10),
+    new THREE.MeshPhysicalMaterial({ color: 0xf472b6, roughness: 0.3, sheen: 0.5 })
+  );
+  lotus.scale.set(1.2, 0.65, 1.2);
+  lotus.position.set(-0.22, 0.09, 0.10);
+  pondGroup.add(lilyPad, lotus);
+  gardenGroup.add(pondGroup);
+
+  // Cozy Wooden Garden Bench inside back-left garden edge
+  const benchGroup = new THREE.Group();
+  benchGroup.position.set(-0.65, 0.04, -1.85);
+  const benchWood = new THREE.MeshStandardMaterial({ color: 0xc98a55, roughness: 0.62 });
+  const benchSeat = new THREE.Mesh(new RoundedBoxGeometry(1.18, 0.09, 0.44, 3, 0.03), benchWood);
+  benchSeat.position.y = 0.40;
+  benchSeat.castShadow = true;
+  const benchBack = new THREE.Mesh(new RoundedBoxGeometry(1.18, 0.34, 0.08, 3, 0.03), benchWood);
+  benchBack.position.set(0, 0.66, -0.19);
+  benchBack.rotation.x = -0.14;
+  benchBack.castShadow = true;
+  for (const bx of [-0.46, 0.46]) {
+    const leg = new THREE.Mesh(new RoundedBoxGeometry(0.09, 0.40, 0.38, 3, 0.025), benchWood);
+    leg.position.set(bx, 0.20, 0);
+    leg.castShadow = true;
+    benchGroup.add(leg);
+  }
+  benchGroup.add(benchSeat, benchBack);
+  gardenGroup.add(benchGroup);
+  addContactShadow(gardenGroup, -0.65, -1.85, 1.35, 0.65, shadowTex);
+
+  // Rich 3D Multi-Petal Flower Beds (stems + 5 sculpted petals + sunny centers!)
+  const richFlowers: [number, number, number][] = [
+    [1.85, -1.95, 0xf472b6], [2.15, -1.75, 0xfacc15], [1.95, 1.55, 0x60a5fa],
+    [2.10, 1.10, 0xc084fc], [-1.35, -1.85, 0xfb7185], [0.45, -2.05, 0xfde047],
+    [3.15, 0.55, 0xf472b6], [2.95, -1.55, 0x60a5fa], [0.65, 2.75, 0xfb7185]
+  ];
+  const stemMatG = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.7 });
+  const centerMatG = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 });
+  for (const [fx, fz, fcol] of richFlowers) {
+    const fg = new THREE.Group();
+    fg.position.set(fx, 0.04, fz);
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.26, 8), stemMatG);
+    st.position.y = 0.13;
+    const pMat = new THREE.MeshStandardMaterial({ color: fcol, roughness: 0.4 });
+    for (let p = 0; p < 5; p++) {
+      const a = (p / 5) * Math.PI * 2;
+      const pet = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), pMat);
+      pet.scale.set(1.2, 0.55, 0.9);
+      pet.position.set(Math.cos(a) * 0.068, 0.27, Math.sin(a) * 0.068);
+      fg.add(pet);
+    }
+    const cen = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), centerMatG);
+    cen.position.y = 0.28;
+    fg.add(st, cen);
+    gardenGroup.add(fg);
+  }
+
+  // Extra winding stepping stones leading toward the garden bench & slide
+  const extraStones: [number, number][] = [[-1.05, -0.45], [-0.85, -1.05], [0.35, -0.55]];
+  for (const [sx, sz] of extraStones) {
+    const st = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.22, 0.25, 0.05, 18),
+      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 })
+    );
+    st.position.set(sx, 0.05, sz);
+    st.receiveShadow = true;
+    gardenGroup.add(st);
   }
 
   // ========================================================

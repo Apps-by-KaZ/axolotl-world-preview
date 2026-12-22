@@ -203,7 +203,7 @@ export class SceneController {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.87;
+    this.renderer.toneMappingExposure = 0.90;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -213,7 +213,7 @@ export class SceneController {
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environment = envTex;
-    this.scene.environmentIntensity = 0.4;
+    this.scene.environmentIntensity = 0.22;
     pmrem.dispose();
 
     this.camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 140);
@@ -232,16 +232,16 @@ export class SceneController {
     });
 
     // Cozy Warm Pastel Lighting Rig (never washed-out white!)
-    this.hemiLight = new THREE.HemisphereLight(0xfff0da, 0xd4b0c4, 0.6);
+    this.hemiLight = new THREE.HemisphereLight(0xfff3de, 0x8c7399, 0.34);
     this.scene.add(this.hemiLight);
 
-    this.dirLight = new THREE.DirectionalLight(0xffe6c8, 1.05);
-    this.dirLight.position.set(8.5, 14.5, 9.5);
+    this.dirLight = new THREE.DirectionalLight(0xffe8c8, 1.52);
+    this.dirLight.position.set(10.5, 15.5, 9.5);
     this.dirLight.castShadow = true;
     this.dirLight.shadow.mapSize.set(2048, 2048);
     this.dirLight.shadow.camera.near = 1;
     this.dirLight.shadow.camera.far = 42;
-    const d = 13.0;
+    const d = 19.0;
     this.dirLight.shadow.camera.left = -d;
     this.dirLight.shadow.camera.right = d;
     this.dirLight.shadow.camera.top = d;
@@ -250,7 +250,7 @@ export class SceneController {
     this.dirLight.shadow.normalBias = 0.02;
     this.scene.add(this.dirLight);
 
-    this.fillLight = new THREE.DirectionalLight(0xb8c8e8, 0.28);
+    this.fillLight = new THREE.DirectionalLight(0x9bb5e8, 0.20);
     this.fillLight.position.set(-9, 7, -7);
     this.scene.add(this.fillLight);
 
@@ -896,13 +896,13 @@ export class SceneController {
     this.nightMix += (this.targetNightMix - this.nightMix) * Math.min(1, dt * 2.5);
     (this.world.nightSkyMesh.material as THREE.MeshBasicMaterial).opacity = this.nightMix;
 
-    this.dirLight.intensity = THREE.MathUtils.lerp(1.05, 0.22, this.nightMix);
+    this.dirLight.intensity = THREE.MathUtils.lerp(1.52, 0.24, this.nightMix);
     this.dirLight.color.setHex(this.nightMix > 0.5 ? 0x8b7fd6 : 0xffe6c8);
     this.hemiLight.color.setHex(this.nightMix > 0.5 ? 0x9a8ad8 : 0xfff0da);
-    this.hemiLight.groundColor.setHex(this.nightMix > 0.5 ? 0x3b2a5c : 0xd4b0c4);
-    this.renderer.toneMappingExposure = THREE.MathUtils.lerp(0.87, 0.79, this.nightMix);
-    this.hemiLight.intensity = THREE.MathUtils.lerp(0.6, 0.3, this.nightMix);
-    this.scene.environmentIntensity = THREE.MathUtils.lerp(0.4, 0.12, this.nightMix);
+    this.hemiLight.groundColor.setHex(this.nightMix > 0.5 ? 0x3b2a5c : 0x8c7399);
+    this.renderer.toneMappingExposure = THREE.MathUtils.lerp(0.90, 0.80, this.nightMix);
+    this.hemiLight.intensity = THREE.MathUtils.lerp(0.34, 0.22, this.nightMix);
+    this.scene.environmentIntensity = THREE.MathUtils.lerp(0.22, 0.10, this.nightMix);
     this.world.bedsideLampLight.intensity = THREE.MathUtils.lerp(0.3, 4.2, this.nightMix);
     this.world.bedsideLampBulbMat.emissiveIntensity = THREE.MathUtils.lerp(0.25, 1.45, this.nightMix);
 
