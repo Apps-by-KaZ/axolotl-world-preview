@@ -31,7 +31,7 @@ scene.syncState(initial);
 if (!initial.introSeen) {
   scene.startIntroTour();
 } else {
-  scene.focusRoom(initial.activeRoom, initial.cameraMode, true);
+  scene.focusRoom(initial.activeRoom, initial.cameraMode, true, true);
 }
 
 store.subscribe((next) => {

@@ -2,10 +2,12 @@ import { t } from "../i18n";
 import {
   ACCESSORIES,
   AXOLOTL_COLORS,
+  OUTFITS,
   type AccessoryId,
   type ColorId,
   type GameStateData,
   type GameStore,
+  type OutfitId,
   type RoomId
 } from "../state/GameState";
 import type { AudioManager } from "../audio/AudioManager";
@@ -14,16 +16,11 @@ import type { FoodType } from "../scene/EffectsManager";
 import type { DoorId } from "../scene/WorldBuilder";
 import { renderIcon3D, renderPointingHandSvg, type Icon3DKey } from "./Icons3D";
 
-type ModalKind =
-  | null
-  | "wardrobe"
-  | "school"
-  | "photo"
-  | "parentGate"
-  | "parentSettings"
-  | "familyPack";
-
+type ModalKind = null | "wardrobe" | "school" | "photo" | "parentGate" | "parentSettings";
+type WardrobeTab = "color" | "casual" | "wedding" | "halloween" | "accessories";
 type ActiveMinigame = null | "bubbles" | "singing";
+
+const PREVIEW_ROOMS: Set<RoomId> = new Set(["wardrobe", "pool", "garden"]);
 
 export class AppUI {
   private root: HTMLElement;
@@ -32,6 +29,7 @@ export class AppUI {
   private audio: AudioManager;
 
   private modal: ModalKind = null;
+  private wardrobeTab: WardrobeTab = "casual";
   private minigame: ActiveMinigame = null;
   private bubbleScore = 0;
 
@@ -114,22 +112,49 @@ export class AppUI {
     }
   }
 
+  enterRoom(room: RoomId): void {
+    const s = this.store.get();
+    const tr = t(s.lang);
+    if (PREVIEW_ROOMS.has(room) && !s.previewUnlockDoors) {
+      const doorMap: Record<string, DoorId> = { wardrobe: "door_wardrobe", pool: "door_pool", garden: "door_garden" };
+      const d = doorMap[room];
+      if (d) {
+        this.scene.triggerDoorKnock(d);
+        this.audio.playVoice("door_locked");
+        this.showToast(tr.doors[d], 2800);
+      }
+      return;
+    }
+    this.audio.playPop();
+    this.store.setRoom(room);
+    this.store.setCameraMode("room");
+    this.scene.focusRoom(room, "room", true);
+  }
+
   handleObjectInteract(tag: string): void {
     const s = this.store.get();
     const tr = t(s.lang);
 
-    if (tag === "door_pool" || tag === "door_garden" || tag === "door_balcony" || tag === "door_playground") {
-      this.scene.triggerDoorKnock(tag as DoorId);
+    if (tag === "door_spa") {
+      this.scene.triggerDoorKnock("door_spa");
       this.audio.playVoice("door_locked");
-      this.showToast(tr.doors[tag], 2800);
+      this.showToast(tr.doors.door_spa, 2800);
+      return;
+    }
+    if (tag === "door_wardrobe") {
+      this.enterRoom("wardrobe");
+      return;
+    }
+    if (tag === "door_pool") {
+      this.enterRoom("pool");
+      return;
+    }
+    if (tag === "door_garden") {
+      this.enterRoom("garden");
       return;
     }
 
-    if (tag === "egg") {
-      this.handleEggTap();
-      return;
-    }
-    if (s.stage === 0) {
+    if (tag === "egg" || s.stage === 0) {
       this.handleEggTap();
       return;
     }
@@ -148,6 +173,16 @@ export class AppUI {
       this.scene.performToyCar();
       this.store.addReward(4, 2, { happiness: 6 });
       this.showToast(tr.speech.car);
+    } else if (tag === "wardrobe_mirror" || tag === "wardrobe_rack") {
+      this.audio.playPop();
+      this.modal = "wardrobe";
+      this.render();
+    } else if (tag === "pool_water") {
+      this.doAction("swim");
+    } else if (tag === "sandbox") {
+      this.doAction("sandbox");
+    } else if (tag === "slide") {
+      this.doAction("slide");
     } else if (tag === "axolotl") {
       this.doAction("hug");
     }
@@ -193,13 +228,9 @@ export class AppUI {
 
     const mod = this.hintCycle % 3;
     this.hintCycle += 1;
-    if (mod === 0) {
-      pointAtSelector('[data-open-modal="school"]');
-    } else if (mod === 1) {
-      pointAtSelector('[data-open-modal="wardrobe"]');
-    } else {
-      this.hintPos = this.scene.getWorldScreenPos("floor");
-    }
+    if (mod === 0) pointAtSelector('[data-room="wardrobe"]');
+    else if (mod === 1) pointAtSelector('[data-room="pool"]');
+    else pointAtSelector('[data-room="garden"]');
     this.render();
   }
 
@@ -263,6 +294,36 @@ export class AppUI {
       this.audio.playVoice("plushie");
       evolved = this.store.addReward(6, 3, { happiness: 16 }).evolvedTo;
       this.showToast(tr.speech.plushie);
+    } else if (action === "dressup") {
+      this.audio.playPop();
+      this.modal = "wardrobe";
+      this.render();
+      return;
+    } else if (action === "twirl") {
+      this.scene.performTwirl();
+      this.audio.playPop();
+      evolved = this.store.addReward(5, 2, { happiness: 12 }).evolvedTo;
+      this.showToast(tr.speech.twirl);
+    } else if (action === "swim") {
+      this.scene.performSwim();
+      this.audio.playVoice("bath_shower");
+      evolved = this.store.addReward(7, 3, { happiness: 18, cleanliness: 10 }).evolvedTo;
+      this.showToast(tr.speech.swim);
+    } else if (action === "splash") {
+      this.scene.performSplash();
+      this.audio.playPop();
+      evolved = this.store.addReward(6, 3, { happiness: 16 }).evolvedTo;
+      this.showToast(tr.speech.splash);
+    } else if (action === "sandbox") {
+      this.scene.performSandbox();
+      this.audio.playPop();
+      evolved = this.store.addReward(7, 3, { happiness: 18 }).evolvedTo;
+      this.showToast(tr.speech.sandbox);
+    } else if (action === "slide") {
+      this.scene.performSlide();
+      this.audio.playCarVroom();
+      evolved = this.store.addReward(7, 3, { happiness: 20 }).evolvedTo;
+      this.showToast(tr.speech.slide);
     }
 
     if (evolved !== null) {
@@ -273,91 +334,112 @@ export class AppUI {
 
   private renderTopActions(s: GameStateData): string {
     const tr = t(s.lang);
+    if (this.tourStep !== null) return "";
+
     if (this.minigame === "bubbles") {
       return `
-        <div class="action-strip pointer-auto">
-          <div class="pill">🫧 ${tr.school.bubbleHud.replace("{score}", String(this.bubbleScore))}</div>
-          <button class="icon-btn active" data-close-minigame="1">✅ ${tr.school.closeGame}</button>
+        <div class="action-bar">
+          <div class="minigame-pill">🫧 ${tr.school.bubbleHud.replace("{score}", String(this.bubbleScore))}</div>
+          <button class="action-btn accent" data-stop-minigame>✅ ${tr.school.closeGame}</button>
         </div>
       `;
     }
     if (this.minigame === "singing") {
+      const notes = [
+        { idx: 0, label: "C", color: "#f472b6" },
+        { idx: 1, label: "D", color: "#fb923c" },
+        { idx: 2, label: "E", color: "#facc15" },
+        { idx: 3, label: "F", color: "#4ade80" },
+        { idx: 4, label: "G", color: "#38bdf8" },
+        { idx: 5, label: "A", color: "#a855f7" }
+      ];
       return `
-        <div class="action-strip pointer-auto">
-          <div class="pill">🎤 ${tr.school.singHud}</div>
-          <button class="icon-btn active" data-close-minigame="1">✅ ${tr.school.closeGame}</button>
+        <div class="action-bar singing-bar">
+          <div class="piano-row">
+            ${notes.map((n) => `<button class="note-btn" style="background:${n.color}" data-sing-note="${n.idx}">🎵 ${n.label}</button>`).join("")}
+          </div>
+          <button class="action-btn accent" data-stop-minigame>✅ ${tr.school.closeGame}</button>
         </div>
       `;
     }
+
     if (s.stage === 0) {
-      const left = Math.max(1, 3 - s.eggTaps);
+      const left = Math.max(0, 3 - s.eggTaps);
       return `
-        <div class="action-strip pointer-auto">
-          <button class="egg-cta-3d" data-egg-tap="1">
-            <span>🥚</span>
-            <span>${tr.hud.eggTapPrompt.replace("{left}", String(left))}</span>
+        <div class="action-bar">
+          <button class="action-btn egg-pulse" data-tap-egg>
+            🥚 <span>${tr.hud.eggTapPrompt.replace("{left}", String(left))}</span>
           </button>
         </div>
       `;
     }
 
-    const byRoom: Record<RoomId, { id: Icon3DKey; label: string }[]> = {
+    if (s.cameraMode === "overview") return "";
+
+    const actionDefs: Record<RoomId, { key: string; icon: Icon3DKey; label: string }[]> = {
       bathroom: [
-        { id: "soap", label: tr.actions.soap },
-        { id: "shower", label: tr.actions.shower }
+        { key: "soap", icon: "soap", label: tr.actions.soap },
+        { key: "shower", icon: "shower", label: tr.actions.shower }
       ],
       dining: [
-        { id: "worm", label: tr.actions.worm },
-        { id: "melon", label: tr.actions.melon },
-        { id: "banana", label: tr.actions.banana }
+        { key: "worm", icon: "worm", label: tr.actions.worm },
+        { key: "melon", icon: "melon", label: tr.actions.melon },
+        { key: "banana", icon: "banana", label: tr.actions.banana }
       ],
       bedroom: [
-        { id: "night", label: tr.actions.night },
-        { id: "morning", label: tr.actions.morning }
+        { key: "night", icon: "night", label: tr.actions.night },
+        { key: "morning", icon: "morning", label: tr.actions.morning }
       ],
       playroom: [
-        { id: "music", label: tr.actions.music },
-        { id: "hug", label: tr.actions.hug },
-        { id: "plushie", label: tr.actions.plushie }
+        { key: "music", icon: "music", label: tr.actions.music },
+        { key: "hug", icon: "hug", label: tr.actions.hug },
+        { key: "plushie", icon: "plushie", label: tr.actions.plushie }
+      ],
+      wardrobe: [
+        { key: "dressup", icon: "dressup", label: tr.actions.dressup },
+        { key: "twirl", icon: "twirl", label: tr.actions.twirl }
+      ],
+      pool: [
+        { key: "swim", icon: "swim", label: tr.actions.swim },
+        { key: "splash", icon: "splash", label: tr.actions.splash }
+      ],
+      garden: [
+        { key: "sandbox", icon: "sandbox", label: tr.actions.sandbox },
+        { key: "slide", icon: "slide", label: tr.actions.slide }
       ]
     };
 
-    const tiles = byRoom[s.activeRoom]
-      .map(
-        (a) => `
-          <button class="action-tile-3d" data-action="${a.id}" aria-label="${a.label}">
-            ${renderIcon3D(a.id, 60)}
-            <span class="tile-mini-label">${a.label}</span>
+    const items = actionDefs[s.activeRoom] ?? [];
+    return `
+      <div class="action-bar">
+        ${items
+          .map(
+            (it) => `
+          <button class="action-btn icon3d-btn" data-action="${it.key}">
+            ${renderIcon3D(it.icon, 42)}
+            <span>${it.label}</span>
           </button>
         `
-      )
-      .join("");
-
-    return `<div class="action-strip pointer-auto">${tiles}</div>`;
+          )
+          .join("")}
+      </div>
+    `;
   }
 
   private renderTourOverlay(s: GameStateData): string {
     if (this.tourStep === null) return "";
     const tr = t(s.lang);
     const step = tr.tour.steps[this.tourStep] ?? tr.tour.steps[0];
-    const dots = tr.tour.steps
-      .map((_, i) => `<span class="tour-dot ${i === this.tourStep ? "active" : ""}"></span>`)
-      .join("");
-
     return `
       <div class="tour-overlay">
-        <div class="tour-header">
-          <h1 class="tour-title">✨ ${tr.brandShort}</h1>
-          <div class="tour-sub">My Sweet Axolotl</div>
-        </div>
-        <div class="tour-footer">
-          <div class="tour-step-card">
-            <span>${step.badge}</span>
-            <span style="color:var(--muted);font-weight:800;">${step.text}</span>
+        <div class="tour-banner">
+          <div class="tour-badge">${step.badge}</div>
+          <div class="tour-text">${step.text}</div>
+          <div class="tour-dots">
+            ${tr.tour.steps.map((_, i) => `<span class="tour-dot ${i === this.tourStep ? "active" : ""}"></span>`).join("")}
           </div>
-          <div class="tour-dots">${dots}</div>
-          <button class="tour-skip-btn" data-skip-tour="1">▶ ${tr.tour.skip}</button>
         </div>
+        <button class="tour-skip-btn" data-skip-tour>✨ ${tr.tour.skip} ▶</button>
       </div>
     `;
   }
@@ -365,73 +447,102 @@ export class AppUI {
   private renderHintOverlay(): string {
     if (!this.hintPos) return "";
     return `
-      <div class="hint-overlay">
-        <div class="hint-target-anchor" style="left:${Math.round(this.hintPos.x)}px;top:${Math.round(this.hintPos.y)}px;">
-          <div class="hint-ring"></div>
-          <div class="hint-ring hint-ring-2"></div>
-          <div class="hint-hand-wrap">${renderPointingHandSvg()}</div>
-        </div>
+      <div class="hint-finger-overlay" style="left:${this.hintPos.x}px; top:${this.hintPos.y}px;">
+        <div class="hint-ring"></div>
+        <div class="hint-hand-wrap">${renderPointingHandSvg()}</div>
       </div>
     `;
   }
 
   private renderModal(s: GameStateData): string {
-    const tr = t(s.lang);
     if (!this.modal) return "";
+    const tr = t(s.lang);
 
     if (this.modal === "wardrobe") {
-      const swatches = AXOLOTL_COLORS.map(
-        (c) => `
-          <button class="color-swatch-btn ${s.colorId === c.id ? "active" : ""}" data-color="${c.id}">
-            <span class="swatch-dot" style="background:${c.swatchCss}"></span>
-            <span>${tr.wardrobe.colors[c.id]}</span>
-          </button>
-        `
-      ).join("");
+      const tabs: { id: WardrobeTab; icon: string; label: string }[] = [
+        { id: "color", icon: "🎨", label: tr.wardrobe.tabs.color },
+        { id: "casual", icon: "🧥", label: tr.wardrobe.tabs.casual },
+        { id: "wedding", icon: "👰", label: tr.wardrobe.tabs.wedding },
+        { id: "halloween", icon: "🎃", label: tr.wardrobe.tabs.halloween },
+        { id: "accessories", icon: "🎀", label: tr.wardrobe.tabs.accessories }
+      ];
 
-      const items = ACCESSORIES.map((item) => {
-        const owned = s.ownedItems.includes(item.id);
-        const equipped = s.equipped[item.slot] === item.id;
-        let btnHtml = "";
-        if (item.isFamilyPack && !owned) {
-          btnHtml = `
-            <span class="badge">⭐ ${tr.wardrobe.familyPackBadge}</span>
-            <button class="primary-btn" data-open-family="1">${tr.wardrobe.familyPackBtn}</button>
-          `;
-        } else if (owned) {
-          btnHtml = `
-            <button class="${equipped ? "secondary-btn" : "primary-btn"}" data-equip="${item.id}">
-              ${equipped ? tr.wardrobe.remove : tr.wardrobe.equip}
-            </button>
-          `;
-        } else {
-          btnHtml = `
-            <button class="primary-btn" data-buy="${item.id}" data-cost="${item.costPearls}">
-              ${tr.wardrobe.unlockPearls.replace("{cost}", String(item.costPearls))}
-            </button>
-          `;
-        }
-
-        return `
-          <div class="item-card ${equipped ? "equipped" : ""}">
-            <div class="item-emoji">${item.icon}</div>
-            <div class="item-name">${tr.wardrobe.items[item.id]}</div>
-            ${btnHtml}
+      let bodyHtml = "";
+      if (this.wardrobeTab === "color") {
+        bodyHtml = `
+          <div class="modal-section-title">${tr.wardrobe.colorsTitle}</div>
+          <div class="swatch-grid">
+            ${AXOLOTL_COLORS.map(
+              (c) => `
+              <button class="swatch-btn ${s.colorId === c.id ? "active" : ""}" data-color="${c.id}">
+                <span class="swatch-circle" style="background:${c.swatchCss}"></span>
+                <span class="swatch-name">${tr.wardrobe.colors[c.id]}</span>
+              </button>
+            `
+            ).join("")}
           </div>
         `;
-      }).join("");
+      } else if (this.wardrobeTab === "accessories") {
+        bodyHtml = `
+          <div class="modal-section-title">${tr.wardrobe.accessoriesTitle}</div>
+          <div class="item-grid">
+            ${ACCESSORIES.map((item) => {
+              const isEquipped = s.equipped[item.slot] === item.id;
+              return `
+                <button class="item-card ${isEquipped ? "equipped" : ""}" data-item="${item.id}">
+                  <div class="item-icon">${item.icon}</div>
+                  <div class="item-name">${tr.wardrobe.items[item.id]}</div>
+                  <div class="item-badge">${isEquipped ? "✅ " + tr.wardrobe.remove : tr.wardrobe.equip}</div>
+                </button>
+              `;
+            }).join("")}
+          </div>
+        `;
+      } else {
+        const list = OUTFITS.filter((o) => o.category === this.wardrobeTab);
+        bodyHtml = `
+          <div class="modal-section-title">${tr.wardrobe.outfitsTitle}</div>
+          <div class="item-grid">
+            <button class="item-card ${s.equippedOutfit === "none" ? "equipped" : ""}" data-outfit="none">
+              <div class="item-icon">🦎</div>
+              <div class="item-name">${tr.wardrobe.outfits.none}</div>
+              <div class="item-badge">${s.equippedOutfit === "none" ? "✅ " + tr.wardrobe.equipped : tr.wardrobe.equip}</div>
+            </button>
+            ${list
+              .map((o) => {
+                const isEq = s.equippedOutfit === o.id;
+                return `
+                <button class="item-card ${isEq ? "equipped" : ""}" data-outfit="${o.id}">
+                  <div class="item-icon outfit-pill" style="background:${o.swatchCss}">${o.icon}</div>
+                  <div class="item-name">${tr.wardrobe.outfits[o.id]}</div>
+                  <div class="item-badge">${isEq ? "✅ " + tr.wardrobe.equipped : tr.wardrobe.equip}</div>
+                </button>
+              `;
+              })
+              .join("")}
+          </div>
+        `;
+      }
 
       return `
-        <div class="modal-backdrop" data-close-modal="1">
-          <div class="modal-card" onclick="event.stopPropagation()">
+        <div class="modal-backdrop" data-close-modal>
+          <div class="modal-card" data-stop-prop>
             <div class="modal-header">
-              <h2 class="modal-title">👗 ${tr.wardrobe.title}</h2>
-              <button class="close-btn" data-close-modal="1">✕</button>
+              <h2>👗 ${tr.wardrobe.title}</h2>
+              <button class="close-btn" data-close-modal>✕</button>
             </div>
-            <div class="section-label">${tr.wardrobe.colorsTitle}</div>
-            <div class="color-grid">${swatches}</div>
-            <div class="section-label">${tr.wardrobe.accessoriesTitle} (🫧 ${s.pearls})</div>
-            <div class="card-grid">${items}</div>
+            <div class="wardrobe-tabs">
+              ${tabs
+                .map(
+                  (tb) => `
+                <button class="wtab-btn ${this.wardrobeTab === tb.id ? "active" : ""}" data-wtab="${tb.id}">
+                  <span>${tb.icon}</span> ${tb.label}
+                </button>
+              `
+                )
+                .join("")}
+            </div>
+            ${bodyHtml}
           </div>
         </div>
       `;
@@ -439,37 +550,37 @@ export class AppUI {
 
     if (this.modal === "school") {
       return `
-        <div class="modal-backdrop" data-close-modal="1">
-          <div class="modal-card" onclick="event.stopPropagation()">
+        <div class="modal-backdrop" data-close-modal>
+          <div class="modal-card" data-stop-prop>
             <div class="modal-header">
-              <h2 class="modal-title">🎒 ${tr.school.title}</h2>
-              <button class="close-btn" data-close-modal="1">✕</button>
+              <h2>🎓 ${tr.school.title}</h2>
+              <button class="close-btn" data-close-modal>✕</button>
             </div>
-            <p class="item-desc" style="margin-top:0;font-size:13px;">${tr.school.subtitle}</p>
-            <div class="card-grid">
-              <div class="item-card">
-                ${renderIcon3D("bubbles", 64)}
-                <div class="item-name">${tr.school.bubbleTitle}</div>
-                <div class="item-desc">${tr.school.bubbleDesc}</div>
-                <button class="primary-btn" data-start-game="bubbles">▶ ${tr.school.play}</button>
+            <p class="modal-sub">${tr.school.subtitle}</p>
+            <div class="school-grid">
+              <div class="school-card playable">
+                <div class="school-icon">${renderIcon3D("bubbles", 44)}</div>
+                <h3>${tr.school.bubbleTitle}</h3>
+                <p>${tr.school.bubbleDesc}</p>
+                <button class="primary-btn" data-start-minigame="bubbles">▶ ${tr.school.play}</button>
               </div>
-              <div class="item-card">
-                ${renderIcon3D("singing", 64)}
-                <div class="item-name">${tr.school.singTitle}</div>
-                <div class="item-desc">${tr.school.singDesc}</div>
-                <button class="primary-btn" data-start-game="singing">▶ ${tr.school.play}</button>
+              <div class="school-card playable">
+                <div class="school-icon">${renderIcon3D("singing", 44)}</div>
+                <h3>${tr.school.singTitle}</h3>
+                <p>${tr.school.singDesc}</p>
+                <button class="primary-btn" data-start-minigame="singing">▶ ${tr.school.play}</button>
               </div>
-              <div class="item-card coming-soon">
-                ${renderIcon3D("art", 64)}
-                <div class="item-name">${tr.school.artTitle}</div>
-                <div class="item-desc">${tr.school.artDesc}</div>
-                <span class="badge">${tr.school.comingSoon}</span>
+              <div class="school-card playable">
+                <div class="school-icon">${renderIcon3D("swim", 44)}</div>
+                <h3>${tr.school.swimTitle}</h3>
+                <p>${tr.school.swimDesc}</p>
+                <button class="primary-btn" data-goto-pool>▶ ${tr.school.play}</button>
               </div>
-              <div class="item-card coming-soon">
-                ${renderIcon3D("swim", 64)}
-                <div class="item-name">${tr.school.swimTitle}</div>
-                <div class="item-desc">${tr.school.swimDesc}</div>
-                <span class="badge">${tr.school.comingSoon}</span>
+              <div class="school-card soon">
+                <div class="school-icon">${renderIcon3D("art", 44)}</div>
+                <h3>${tr.school.artTitle}</h3>
+                <p>${tr.school.artDesc}</p>
+                <span class="soon-pill">🔒 ${tr.school.comingSoon}</span>
               </div>
             </div>
           </div>
@@ -479,16 +590,17 @@ export class AppUI {
 
     if (this.modal === "photo") {
       return `
-        <div class="modal-backdrop" data-close-modal="1">
-          <div class="modal-card" onclick="event.stopPropagation()">
+        <div class="modal-backdrop" data-close-modal>
+          <div class="modal-card photo-modal" data-stop-prop>
             <div class="modal-header">
-              <h2 class="modal-title">📸 ${tr.photo.title}</h2>
-              <button class="close-btn" data-close-modal="1">✕</button>
+              <h2>📸 ${tr.photo.title}</h2>
+              <button class="close-btn" data-close-modal>✕</button>
             </div>
-            <img class="postcard-img" src="${this.postcardDataUrl}" alt="Axo Paxo 3D Postcard" />
-            <div class="row-actions">
-              <button class="secondary-btn" data-retake-photo="1">🔄 ${tr.photo.retake}</button>
-              <button class="primary-btn" data-save-photo="1">💾 ${tr.photo.saveShare}</button>
+            <img class="postcard-preview" src="${this.postcardDataUrl}" alt="Axo Paxo Postcard" />
+            <div class="modal-actions">
+              <button class="primary-btn" data-download-photo>💾 ${tr.photo.saveShare}</button>
+              <button class="secondary-btn" data-retake-photo>🔄 ${tr.photo.retake}</button>
+              <button class="secondary-btn" data-close-modal>${tr.photo.close}</button>
             </div>
           </div>
         </div>
@@ -497,22 +609,22 @@ export class AppUI {
 
     if (this.modal === "parentGate") {
       return `
-        <div class="modal-backdrop" data-close-modal="1">
-          <div class="modal-card" onclick="event.stopPropagation()">
+        <div class="modal-backdrop" data-close-modal>
+          <div class="modal-card gate-modal" data-stop-prop>
             <div class="modal-header">
-              <h2 class="modal-title">🔒 ${tr.parentGate.title}</h2>
-              <button class="close-btn" data-close-modal="1">✕</button>
+              <h2>🛡️ ${tr.parentGate.title}</h2>
+              <button class="close-btn" data-close-modal>✕</button>
             </div>
-            <p class="item-desc" style="font-size:13px;">${tr.parentGate.subtitle}</p>
-            <div style="text-align:center;font-size:26px;font-weight:900;color:var(--purple);margin:6px 0;">
-              ${this.gateA} × ${this.gateB} = ?
-            </div>
-            <input id="gate-answer" class="gate-input" type="number" inputmode="numeric" placeholder="${tr.parentGate.placeholder}" />
-            ${this.gateError ? `<div style="color:#e11d48;font-weight:800;font-size:13px;text-align:center;">${tr.parentGate.wrong}</div>` : ""}
-            <div class="row-actions">
-              <button class="secondary-btn" data-close-modal="1">${tr.parentGate.cancel}</button>
-              <button class="primary-btn" data-verify-gate="1">${tr.parentGate.confirm}</button>
-            </div>
+            <p class="modal-sub">${tr.parentGate.subtitle}</p>
+            <div class="math-prompt">${this.gateA} + ${this.gateB} = ?</div>
+            <form class="gate-form" data-gate-form>
+              <input class="gate-input" type="number" inputmode="numeric" placeholder="${tr.parentGate.placeholder}" autofocus />
+              ${this.gateError ? `<div class="gate-error">${tr.parentGate.wrong}</div>` : ""}
+              <div class="modal-actions">
+                <button type="submit" class="primary-btn">${tr.parentGate.confirm}</button>
+                <button type="button" class="secondary-btn" data-close-modal>${tr.parentGate.cancel}</button>
+              </div>
+            </form>
           </div>
         </div>
       `;
@@ -520,33 +632,24 @@ export class AppUI {
 
     if (this.modal === "parentSettings") {
       return `
-        <div class="modal-backdrop" data-close-modal="1">
-          <div class="modal-card" onclick="event.stopPropagation()">
+        <div class="modal-backdrop" data-close-modal>
+          <div class="modal-card" data-stop-prop>
             <div class="modal-header">
-              <h2 class="modal-title">⚙️ ${tr.parentGate.settingsTitle}</h2>
-              <button class="close-btn" data-close-modal="1">✕</button>
+              <h2>🛡️ ${tr.parentGate.settingsTitle}</h2>
+              <button class="close-btn" data-close-modal>✕</button>
             </div>
-            <div class="safety-box">🛡️ ${tr.parentGate.safetyNote}</div>
-            <div class="safety-box" style="background:#eff6ff;border-color:#bfdbfe;color:#1e40af;">🎙️ ${tr.parentGate.voiceNote}</div>
-            <div style="display:flex;flex-direction:column;gap:8px;">
-              <button class="primary-btn" data-replay-tour="1">🎬 ${tr.parentGate.replayIntro}</button>
-              <button class="secondary-btn" style="width:100%;" data-reset-egg="1">🥚 ${tr.parentGate.resetEgg}</button>
+            <p class="safety-note">${tr.parentGate.safetyNote}</p>
+            <label class="preview-toggle-row">
+              <input type="checkbox" data-toggle-preview-doors ${s.previewUnlockDoors ? "checked" : ""} />
+              <div>
+                <div class="toggle-title">${tr.parentGate.previewDoorsLabel}</div>
+                <div class="toggle-hint">${tr.parentGate.previewDoorsHint}</div>
+              </div>
+            </label>
+            <div class="modal-actions">
+              <button class="danger-btn" data-reset-egg>🥚 ${tr.parentGate.resetBtn}</button>
+              <button class="secondary-btn" data-close-modal>${tr.parentGate.closeBtn}</button>
             </div>
-          </div>
-        </div>
-      `;
-    }
-
-    if (this.modal === "familyPack") {
-      return `
-        <div class="modal-backdrop" data-close-modal="1">
-          <div class="modal-card" onclick="event.stopPropagation()">
-            <div class="modal-header">
-              <h2 class="modal-title">⭐ ${tr.parentGate.familyPackTitle}</h2>
-              <button class="close-btn" data-close-modal="1">✕</button>
-            </div>
-            <div class="safety-box">${tr.parentGate.familyPackDesc}</div>
-            <button class="primary-btn" data-try-starcape="1">✨ ${tr.parentGate.tryPreviewItem}</button>
           </div>
         </div>
       `;
@@ -560,316 +663,301 @@ export class AppUI {
     const tr = t(s.lang);
     const prog = this.store.getNextStageProgress();
     const stars = this.store.getPrestigeStars();
-    const stageIcons = ["🥚", "🐣", "🎒", "📚", "🌟"];
+    const isTour = this.tourStep !== null;
 
-    if (this.tourStep !== null) {
-      this.root.innerHTML = this.renderTourOverlay(s);
-      this.root.querySelector<HTMLElement>("[data-skip-tour]")?.addEventListener("click", () => {
-        this.scene.stopIntroTour(s.activeRoom, s.cameraMode);
-      });
-      return;
-    }
-
-    const singBarHtml =
-      this.minigame === "singing"
-        ? `
-          <div class="sing-bar pointer-auto">
-            <button class="note-btn" style="background:#f43f5e" data-sing="1">🎵 Do</button>
-            <button class="note-btn" style="background:#f97316" data-sing="2">🎶 Re</button>
-            <button class="note-btn" style="background:#eab308" data-sing="3">🎵 Mi</button>
-            <button class="note-btn" style="background:#22c55e" data-sing="4">🎶 Fa</button>
-            <button class="note-btn" style="background:#3b82f6" data-sing="5">🎵 Sol</button>
-          </div>
-        `
-        : "";
-
-    const navItems: { key: Icon3DKey; label: string; attr: string; active: boolean }[] = [
-      { key: "bathroom", label: tr.rooms.bathroom, attr: 'data-room="bathroom"', active: s.activeRoom === "bathroom" },
-      { key: "dining", label: tr.rooms.dining, attr: 'data-room="dining"', active: s.activeRoom === "dining" },
-      { key: "bedroom", label: tr.rooms.bedroom, attr: 'data-room="bedroom"', active: s.activeRoom === "bedroom" },
-      { key: "playroom", label: tr.rooms.playroom, attr: 'data-room="playroom"', active: s.activeRoom === "playroom" },
-      { key: "wardrobe", label: tr.nav.wardrobe, attr: 'data-open-modal="wardrobe"', active: this.modal === "wardrobe" },
-      { key: "school", label: tr.nav.school, attr: 'data-open-modal="school"', active: this.modal === "school" }
+    const rooms: { id: RoomId; icon: Icon3DKey; label: string; isPreview?: boolean }[] = [
+      { id: "bathroom", icon: "bathroom", label: tr.rooms.bathroom },
+      { id: "dining", icon: "dining", label: tr.rooms.dining },
+      { id: "bedroom", icon: "bedroom", label: tr.rooms.bedroom },
+      { id: "playroom", icon: "playroom", label: tr.rooms.playroom },
+      { id: "wardrobe", icon: "wardrobe", label: tr.rooms.wardrobe, isPreview: true },
+      { id: "pool", icon: "pool", label: tr.rooms.pool, isPreview: true },
+      { id: "garden", icon: "garden", label: tr.rooms.garden, isPreview: true }
     ];
 
-    const navHtml = navItems
-      .map(
-        (n) => `
-          <button class="nav-tile-3d ${n.active ? "active" : ""}" ${n.attr} aria-label="${n.label}">
-            ${renderIcon3D(n.key, 60)}
-            <span class="tile-mini-label">${n.label}</span>
-          </button>
-        `
-      )
-      .join("");
-
     this.root.innerHTML = `
-      <div>
-        <div class="top-hud">
-          <div class="hud-cluster pointer-auto">
-            <div class="pill brand-pill">✨ ${tr.brandShort}</div>
-            <div class="pill" title="${tr.stageHints[s.stage]}">
-              <span>${stageIcons[s.stage]}</span>
-              <div class="xp-bar"><div class="xp-fill" style="width:${Math.round(prog.ratio * 100)}%"></div></div>
-            </div>
-            <div class="pill">🫧 ${s.pearls}</div>
-            <div class="pill" title="${tr.hud.prestige}">${"⭐".repeat(stars)}</div>
+      <div class="hud-top ${isTour ? "hud-hidden" : ""}">
+        <div class="hud-left">
+          <div class="brand-pill">
+            <span class="brand-title">✨ ${tr.brandShort}</span>
+            <span class="stage-tag">${tr.stages[s.stage]}</span>
           </div>
+          <div class="xp-bar-wrap" title="${tr.stageHints[s.stage]}">
+            <div class="xp-bar-fill" style="width:${Math.round(prog.ratio * 100)}%"></div>
+          </div>
+        </div>
 
-          <div class="hud-cluster pointer-auto">
-            <button class="icon-btn hint-q-btn" data-hint-btn="1" title="${tr.hud.hint}" aria-label="${tr.hud.hint}">?</button>
-            <button class="icon-btn" data-recenter="1" title="${tr.camera.recenter}" aria-label="${tr.camera.recenter}">🎯</button>
-            <button class="icon-btn ${s.cameraMode === "panorama" ? "active" : ""}" data-toggle-cam="1">
-              🌐 ${s.cameraMode === "panorama" ? tr.camera.room : tr.camera.panorama}
+        <div class="hud-right">
+          <button class="pill-btn hint-q-btn" data-hint-btn title="${tr.hud.hint}">?</button>
+          <div class="stat-pill" title="${tr.hud.pearls}">🫧 <strong>${s.pearls}</strong></div>
+          <div class="stat-pill stars-pill" title="${tr.hud.prestige}">${"⭐".repeat(stars)}</div>
+          <button class="pill-btn" data-toggle-cam title="${tr.camera.overview}">
+            ${s.cameraMode === "overview" ? "🔍 " + tr.camera.room : "🏠 " + tr.camera.overview}
+          </button>
+          <button class="pill-btn" data-recenter-cam title="${tr.camera.recenter}">🎯</button>
+          <button class="pill-btn" data-replay-tour title="${tr.hud.replayTour}">🎬</button>
+          <button class="pill-btn" data-take-photo title="${tr.hud.photo}">📸</button>
+          <button class="pill-btn" data-toggle-mute>${s.muted ? "🔇" : "🔊"}</button>
+          <button class="pill-btn lang-btn" data-toggle-lang>${s.lang === "cz" ? "CZ" : "EN"}</button>
+          <button class="pill-btn" data-open-parents title="${tr.hud.parents}">🛡️</button>
+        </div>
+      </div>
+
+      ${this.toastText ? `<div class="toast-banner">${this.toastText}</div>` : ""}
+      ${this.renderTourOverlay(s)}
+      ${this.renderHintOverlay()}
+
+      <div class="hud-bottom ${isTour ? "hud-hidden" : ""}">
+        ${this.renderTopActions(s)}
+        <div class="nav-dock">
+          ${rooms
+            .map(
+              (r) => `
+            <button class="nav-btn ${s.cameraMode === "room" && s.activeRoom === r.id ? "active" : ""}" data-room="${r.id}">
+              <span class="nav-icon-wrap">
+                ${renderIcon3D(r.icon, 36)}
+                ${r.isPreview ? '<span class="preview-lock-tag" title="Plánované odemknutí">🔒</span>' : ""}
+              </span>
+              <span class="nav-label">${r.label}</span>
             </button>
-            <button class="icon-btn" data-replay-tour="1" title="${tr.hud.replayTour}" aria-label="${tr.hud.replayTour}">🎬</button>
-            <button class="icon-btn" data-open-photo="1" title="${tr.hud.photo}" aria-label="${tr.hud.photo}">📸</button>
-            <button class="icon-btn" data-toggle-lang="1">${s.lang === "cz" ? "🇨🇿" : "🇬🇧"}</button>
-            <button class="icon-btn" data-toggle-mute="1">${s.muted ? "🔇" : "🔊"}</button>
-            <button class="icon-btn" data-open-parents="1" aria-label="${tr.hud.parents}">⚙️</button>
-          </div>
+          `
+            )
+            .join("")}
+          <button class="nav-btn special" data-open-modal="school">
+            <span class="nav-icon-wrap">${renderIcon3D("school", 36)}</span>
+            <span class="nav-label">${tr.nav.school}</span>
+          </button>
         </div>
-
-        <div class="action-strip-wrap">
-          ${this.renderTopActions(s)}
-        </div>
-      </div>
-
-      <div class="center-toast-area">
-        ${this.toastText ? `<div class="speech-bubble">${this.toastText}</div>` : ""}
-      </div>
-
-      <div>
-        ${singBarHtml}
-        <nav class="bottom-nav pointer-auto" aria-label="Rooms">
-          ${navHtml}
-        </nav>
       </div>
 
       ${this.renderModal(s)}
-      ${this.renderHintOverlay()}
     `;
 
     this.bindEvents();
   }
 
   private bindEvents(): void {
-    const s = this.store.get();
-    const tr = t(s.lang);
-
-    this.root.querySelectorAll<HTMLElement>("[data-hint-btn]").forEach((el) => {
-      el.onclick = () => this.triggerVisualHint();
+    this.root.querySelector("[data-skip-tour]")?.addEventListener("click", () => {
+      const s = this.store.get();
+      this.audio.playPop();
+      this.store.markIntroSeen();
+      this.scene.stopIntroTour(s.activeRoom, "overview");
+      this.store.setCameraMode("overview");
     });
 
-    this.root.querySelectorAll<HTMLElement>("[data-recenter]").forEach((el) => {
-      el.onclick = () => {
-        this.scene.recenterCamera(s.activeRoom, s.cameraMode);
-        this.audio.playTone(620, 0.08, "sine", 0.08);
-      };
+    this.root.querySelector("[data-hint-btn]")?.addEventListener("click", () => {
+      this.triggerVisualHint();
     });
 
-    this.root.querySelectorAll<HTMLElement>("[data-replay-tour]").forEach((el) => {
-      el.onclick = () => {
-        this.modal = null;
-        this.hintPos = null;
-        this.stopMinigame();
-        this.scene.startIntroTour();
-      };
+    this.root.querySelector("[data-recenter-cam]")?.addEventListener("click", () => {
+      const s = this.store.get();
+      this.audio.playPop();
+      this.scene.recenterCamera(s.activeRoom, s.cameraMode);
     });
 
-    this.root.querySelectorAll<HTMLElement>("[data-room]").forEach((el) => {
-      el.onclick = () => {
-        const room = el.dataset.room as RoomId;
-        this.stopMinigame();
-        this.store.setRoom(room);
-        this.store.setCameraMode("room");
-        this.scene.focusRoom(room, "room", true);
-        this.audio.playTone(540, 0.08, "sine", 0.07);
-      };
+    this.root.querySelector("[data-replay-tour]")?.addEventListener("click", () => {
+      this.audio.playPop();
+      this.modal = null;
+      this.hintPos = null;
+      this.scene.startIntroTour();
     });
 
-    this.root.querySelectorAll<HTMLElement>("[data-action]").forEach((el) => {
-      el.onclick = () => this.doAction(el.dataset.action!);
+    this.root.querySelector("[data-tap-egg]")?.addEventListener("click", () => {
+      this.handleEggTap();
     });
 
-    this.root.querySelectorAll<HTMLElement>("[data-egg-tap]").forEach((el) => {
-      el.onclick = () => this.handleEggTap();
+    this.root.querySelectorAll<HTMLElement>("[data-room]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const room = btn.dataset.room as RoomId;
+        this.enterRoom(room);
+      });
     });
 
-    this.root.querySelectorAll<HTMLElement>("[data-toggle-cam]").forEach((el) => {
-      el.onclick = () => {
-        const next = s.cameraMode === "room" ? "panorama" : "room";
-        this.store.setCameraMode(next);
-        this.scene.focusRoom(s.activeRoom, next, false);
-        this.audio.playTone(660, 0.08, "triangle", 0.07);
-      };
+    this.root.querySelectorAll<HTMLElement>("[data-action]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const action = btn.dataset.action!;
+        this.doAction(action);
+      });
     });
 
-    this.root.querySelectorAll<HTMLElement>("[data-toggle-lang]").forEach((el) => {
-      el.onclick = () => {
-        const next = s.lang === "cz" ? "en" : "cz";
-        this.store.setLang(next);
-        this.audio.setLang(next);
-      };
-    });
-
-    this.root.querySelectorAll<HTMLElement>("[data-toggle-mute]").forEach((el) => {
-      el.onclick = () => {
-        const next = !s.muted;
-        this.store.setMuted(next);
-        this.audio.setMuted(next);
-      };
-    });
-
-    this.root.querySelectorAll<HTMLElement>("[data-open-modal]").forEach((el) => {
-      el.onclick = () => {
-        this.modal = el.dataset.openModal as ModalKind;
+    this.root.querySelectorAll<HTMLElement>("[data-open-modal]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        this.audio.playPop();
+        this.modal = btn.dataset.openModal as ModalKind;
         this.render();
-      };
+      });
+    });
+
+    this.root.querySelectorAll<HTMLElement>("[data-wtab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        this.audio.playPop();
+        this.wardrobeTab = btn.dataset.wtab as WardrobeTab;
+        this.render();
+      });
+    });
+
+    this.root.querySelector("[data-toggle-cam]")?.addEventListener("click", () => {
+      this.audio.playPop();
+      const s = this.store.get();
+      const next = s.cameraMode === "overview" ? "room" : "overview";
+      this.store.setCameraMode(next);
+      this.scene.focusRoom(s.activeRoom, next, false);
+    });
+
+    this.root.querySelector("[data-toggle-mute]")?.addEventListener("click", () => {
+      const next = !this.store.get().muted;
+      this.store.setMuted(next);
+      this.audio.setMuted(next);
+      if (!next) this.audio.playPop();
+    });
+
+    this.root.querySelector("[data-toggle-lang]")?.addEventListener("click", () => {
+      const next = this.store.get().lang === "cz" ? "en" : "cz";
+      this.store.setLang(next);
+      this.audio.setLang(next);
+      this.audio.playPop();
+    });
+
+    this.root.querySelector("[data-take-photo]")?.addEventListener("click", () => {
+      this.audio.playCameraShutter();
+      const s = this.store.get();
+      const tr = t(s.lang);
+      this.postcardDataUrl = this.scene.capturePostcard(tr.appTitle, tr.stages[s.stage], this.store.getPrestigeStars());
+      this.modal = "photo";
+      this.render();
+    });
+
+    this.root.querySelector("[data-retake-photo]")?.addEventListener("click", () => {
+      this.audio.playCameraShutter();
+      const s = this.store.get();
+      const tr = t(s.lang);
+      this.postcardDataUrl = this.scene.capturePostcard(tr.appTitle, tr.stages[s.stage], this.store.getPrestigeStars());
+      this.render();
+    });
+
+    this.root.querySelector("[data-download-photo]")?.addEventListener("click", () => {
+      this.openParentalGate(() => {
+        const a = document.createElement("a");
+        a.href = this.postcardDataUrl;
+        a.download = "axo-paxo-postcard.png";
+        a.click();
+        this.modal = null;
+        this.showToast(t(this.store.get().lang).photo.savedToast);
+      });
+    });
+
+    this.root.querySelector("[data-open-parents]")?.addEventListener("click", () => {
+      this.audio.playPop();
+      this.openParentalGate(() => {
+        this.modal = "parentSettings";
+        this.render();
+      });
     });
 
     this.root.querySelectorAll<HTMLElement>("[data-close-modal]").forEach((el) => {
-      el.onclick = () => {
+      el.addEventListener("click", () => {
+        this.audio.playPop();
         this.modal = null;
         this.render();
-      };
+      });
     });
 
-    this.root.querySelectorAll<HTMLElement>("[data-open-parents]").forEach((el) => {
-      el.onclick = () => {
-        this.openParentalGate(() => {
-          this.modal = "parentSettings";
-          this.render();
-        });
-      };
+    this.root.querySelectorAll<HTMLElement>("[data-stop-prop]").forEach((el) => {
+      el.addEventListener("click", (e) => e.stopPropagation());
     });
 
-    this.root.querySelectorAll<HTMLElement>("[data-open-family]").forEach((el) => {
-      el.onclick = () => {
-        this.openParentalGate(() => {
-          this.modal = "familyPack";
-          this.render();
-        });
-      };
+    this.root.querySelectorAll<HTMLElement>("[data-color]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        this.audio.playPop();
+        this.store.setColor(btn.dataset.color as ColorId);
+      });
     });
 
-    this.root.querySelectorAll<HTMLElement>("[data-open-photo], [data-retake-photo]").forEach((el) => {
-      el.onclick = () => {
-        this.audio.playCameraShutter();
-        this.postcardDataUrl = this.scene.capturePostcard(
-          tr.appTitle,
-          tr.stages[s.stage],
-          this.store.getPrestigeStars()
-        );
-        this.modal = "photo";
-        this.render();
-      };
+    this.root.querySelectorAll<HTMLElement>("[data-outfit]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.outfit as OutfitId;
+        this.audio.playPop();
+        this.store.setOutfit(id);
+        this.scene.performTwirl();
+      });
     });
 
-    this.root.querySelectorAll<HTMLElement>("[data-save-photo]").forEach((el) => {
-      el.onclick = () => {
-        this.openParentalGate(() => {
-          const link = document.createElement("a");
-          link.href = this.postcardDataUrl;
-          link.download = "axo-paxo-3d.png";
-          link.click();
-          this.modal = null;
-          this.showToast(tr.photo.savedToast);
-        });
-      };
+    this.root.querySelectorAll<HTMLElement>("[data-item]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.item as AccessoryId;
+        this.audio.playPop();
+        this.store.toggleEquip(id);
+      });
     });
 
-    this.root.querySelectorAll<HTMLElement>("[data-verify-gate]").forEach((el) => {
-      el.onclick = () => {
-        const input = this.root.querySelector<HTMLInputElement>("#gate-answer");
-        const val = Number(input?.value.trim());
-        if (val === this.gateA * this.gateB) {
-          this.gateError = false;
-          const cb = this.gateOnSuccess;
-          this.gateOnSuccess = null;
-          if (cb) cb();
-        } else {
-          this.gateError = true;
-          this.render();
-        }
-      };
+    this.root.querySelector("[data-goto-pool]")?.addEventListener("click", () => {
+      this.modal = null;
+      this.enterRoom("pool");
     });
 
-    this.root.querySelectorAll<HTMLElement>("[data-reset-egg]").forEach((el) => {
-      el.onclick = () => {
-        this.stopMinigame();
-        this.store.resetToEgg();
-        this.scene.focusRoom("bathroom", "room", true);
-        this.modal = null;
-        this.showToast(tr.parentGate.resetConfirm);
-      };
-    });
-
-    this.root.querySelectorAll<HTMLElement>("[data-try-starcape]").forEach((el) => {
-      el.onclick = () => {
-        this.store.grantPreviewItem("starcape");
-        this.audio.playVoice("hatch");
-        this.modal = "wardrobe";
-        this.render();
-      };
-    });
-
-    this.root.querySelectorAll<HTMLElement>("[data-color]").forEach((el) => {
-      el.onclick = () => {
-        this.store.setColor(el.dataset.color as ColorId);
-        this.audio.playCuteChirp();
-      };
-    });
-
-    this.root.querySelectorAll<HTMLElement>("[data-equip]").forEach((el) => {
-      el.onclick = () => {
-        this.store.toggleEquip(el.dataset.equip as AccessoryId);
-        this.audio.playTone(740, 0.08, "sine", 0.09);
-      };
-    });
-
-    this.root.querySelectorAll<HTMLElement>("[data-buy]").forEach((el) => {
-      el.onclick = () => {
-        const id = el.dataset.buy as AccessoryId;
-        const cost = Number(el.dataset.cost);
-        if (this.store.unlockItem(id, cost)) {
-          this.store.toggleEquip(id);
-          this.audio.playMelody([587, 740, 880], 0.08, "triangle", 0.12);
-        } else {
-          this.showToast(tr.wardrobe.notEnoughPearls);
-        }
-      };
-    });
-
-    this.root.querySelectorAll<HTMLElement>("[data-start-game]").forEach((el) => {
-      el.onclick = () => {
-        const kind = el.dataset.startGame as ActiveMinigame;
+    this.root.querySelectorAll<HTMLElement>("[data-start-minigame]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const kind = btn.dataset.startMinigame as ActiveMinigame;
+        const s = this.store.get();
         if (s.stage === 0) {
           this.modal = null;
-          this.showToast(tr.stageHints[0]);
+          this.handleEggTap();
           return;
         }
+        this.audio.playPop();
         this.modal = null;
         this.minigame = kind;
         this.bubbleScore = 0;
         if (kind === "bubbles") {
           this.scene.startBubbleMinigame();
+        } else if (kind === "singing") {
+          this.showToast(t(s.lang).school.singHud);
         }
         this.render();
-      };
+      });
     });
 
-    this.root.querySelectorAll<HTMLElement>("[data-close-minigame]").forEach((el) => {
-      el.onclick = () => this.stopMinigame();
+    this.root.querySelector("[data-stop-minigame]")?.addEventListener("click", () => {
+      this.audio.playPop();
+      this.stopMinigame();
     });
 
-    this.root.querySelectorAll<HTMLElement>("[data-sing]").forEach((el) => {
-      el.onclick = () => {
-        const n = el.dataset.sing as "1" | "2" | "3" | "4" | "5";
-        this.audio.playVoice(`sing_${n}` as "sing_1" | "sing_2" | "sing_3" | "sing_4" | "sing_5");
+    this.root.querySelectorAll<HTMLElement>("[data-sing-note]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.singNote);
+        this.audio.playSingNote(idx);
         this.scene.performSingNote();
-        this.store.addReward(3, 1, { happiness: 4 });
-      };
+        this.store.addReward(2, 1, { happiness: 3 });
+      });
+    });
+
+    this.root.querySelector<HTMLInputElement>("[data-toggle-preview-doors]")?.addEventListener("change", (ev) => {
+      const checked = (ev.target as HTMLInputElement).checked;
+      this.audio.playPop();
+      this.store.setPreviewUnlockDoors(checked);
+    });
+
+    this.root.querySelector<HTMLFormElement>("[data-gate-form]")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const input = this.root.querySelector<HTMLInputElement>(".gate-input");
+      const val = Number(input?.value.trim());
+      if (val === this.gateA + this.gateB) {
+        this.audio.playPop();
+        const cb = this.gateOnSuccess;
+        this.gateOnSuccess = null;
+        cb?.();
+      } else {
+        this.gateError = true;
+        this.render();
+      }
+    });
+
+    this.root.querySelector("[data-reset-egg]")?.addEventListener("click", () => {
+      this.audio.playPop();
+      this.stopMinigame();
+      this.store.resetToEgg();
+      this.modal = null;
+      this.scene.focusRoom("bathroom", "overview", false);
     });
   }
 
@@ -877,8 +965,8 @@ export class AppUI {
     if (this.minigame === "bubbles") {
       this.scene.stopBubbleMinigame();
       if (this.bubbleScore > 0) {
-        const tr = t(this.store.get().lang);
-        this.showToast(tr.school.bubbleFinish.replace("{pearls}", String(this.bubbleScore * 2)));
+        const s = this.store.get();
+        this.showToast(t(s.lang).school.bubbleFinish.replace("{pearls}", String(this.bubbleScore * 2)));
       }
     }
     this.minigame = null;

@@ -9,18 +9,21 @@ export const STRINGS = {
     stageHints: [
       "Ťukni na vajíčko!",
       "Pečuj o miminko!",
-      "Zkus bublinkovou školku!",
-      "Zazpívej si se školákem!",
+      "Zkus bublinky nebo bazén!",
+      "Zazpívej si a převlékni se!",
       "Hvězdný axolotl!"
     ],
     rooms: {
       bathroom: "Koupelna",
       dining: "Jídelna",
       bedroom: "Ložnice",
-      playroom: "Herna"
+      playroom: "Herna",
+      wardrobe: "Šatník",
+      pool: "Bazén",
+      garden: "Zahrada"
     },
     nav: {
-      wardrobe: "Šatna",
+      wardrobe: "Šatník",
       school: "Školka"
     },
     actions: {
@@ -33,27 +36,33 @@ export const STRINGS = {
       morning: "Ráno",
       music: "Hudba",
       hug: "Objetí",
-      plushie: "Plyšák"
+      plushie: "Plyšák",
+      dressup: "Oblečky",
+      twirl: "Zatočit",
+      swim: "Plavat",
+      splash: "Cákat",
+      sandbox: "Pískoviště",
+      slide: "Skluzavka"
     },
     doors: {
-      door_pool: "Bazén & Akvárium · Brzy! 🐠",
-      door_garden: "Zahrada & Jezírko · Brzy! 🌿",
-      door_balcony: "Hvězdný balkón · Brzy! 🌟",
-      door_playground: "Hřiště & Park · Brzy! 🌈"
+      door_spa: "Vodní lázně · Brzy! 🫧",
+      door_wardrobe: "Šatník · Plánované odemknutí 🔒",
+      door_pool: "Plavecký bazén · Plánované odemknutí 🔒",
+      door_garden: "Terasa a Zahrada · Plánované odemknutí 🔒"
     },
     tour: {
       skip: "Hrát",
       steps: [
         { badge: "✨ Axo Paxo", text: "Vítej ve 3D domečku!" },
         { badge: "🛁 Koupelna", text: "Bublinky a teplá sprcha" },
-        { badge: "🍽️ Jídelna", text: "Žížala, meloun i banán" },
-        { badge: "🌙 Ložnice", text: "Spinkání v noci a ráno" },
-        { badge: "💖 Herna & Dveře", text: "Hudba, plyšák a tajné dveře!" }
+        { badge: "🍽️ Jídelna & Zahrada", text: "Papáníčko a terasa s pískovištěm" },
+        { badge: "🌙 Ložnice & Šatník", text: "Spinkání a kouzelný šatník" },
+        { badge: "🏊 Herna & Bazén", text: "Hudba, plyšák i plavecký bazén!" }
       ]
     },
     camera: {
-      room: "Pokoj",
-      panorama: "360°",
+      overview: "Přehled",
+      room: "Pokoj 360°",
       recenter: "Zpět"
     },
     hud: {
@@ -68,17 +77,24 @@ export const STRINGS = {
       evolvedBanner: "Hurá! Vyrostl z něj {stage}!"
     },
     wardrobe: {
-      title: "Šatna a barvičky",
+      title: "Šatník a oblečky",
+      tabs: {
+        color: "Barva",
+        casual: "Civilní",
+        wedding: "Svatba",
+        halloween: "Halloween",
+        accessories: "Doplňky"
+      },
       colorsTitle: "Barva axolotla (všechny zdarma!)",
-      accessoriesTitle: "Oblečky a doplňky",
+      outfitsTitle: "Celé šaty a kostýmy",
+      accessoriesTitle: "Ťuťu doplňky (jdou přes každý obleček!)",
+      noOutfit: "Bez oblečku",
       free: "Zdarma",
-      equipped: "Nasazeno",
-      equip: "Nasadit",
+      equipped: "Oblečeno",
+      equip: "Obléct",
       remove: "Sundat",
       unlockPearls: "Odemknout ({cost} 🫧)",
       notEnoughPearls: "Získej víc perliček péčí nebo ve školce!",
-      familyPackBadge: "Rodinný balíček",
-      familyPackBtn: "Pro rodiče",
       colors: {
         pink: "Růžová",
         aqua: "Tyrkysová",
@@ -89,27 +105,39 @@ export const STRINGS = {
         pearl: "Perlová",
         rainbow: "Duhová"
       },
+      outfits: {
+        none: "Bez oblečku",
+        hoodie: "Mikina",
+        overalls: "Lacláče",
+        sundress: "Letní šatičky",
+        wedding_dress: "Svatební šaty",
+        tuxedo: "Slavnostní oblek",
+        pumpkin: "Dýňový kostým",
+        wizard: "Čarodějnický plášť",
+        bat: "Netopýří kostým"
+      },
       items: {
         bow: "Mašlička",
         crown: "Korunka",
+        flower_wreath: "Věneček",
+        star_clips: "Hvězdičky",
         sunglasses: "Brýle",
         goggles: "Potápěčské",
-        hat: "Klobouček",
-        backpack: "Batůžek",
-        starcape: "Hvězdný plášť"
+        scarf: "Šálka",
+        backpack: "Batůžek"
       }
     },
     school: {
-      title: "Školka a škola",
-      subtitle: "Minihry, zpívání a perličky!",
+      title: "Školka a minihry",
+      subtitle: "Hry, zpívání a perličky!",
       bubbleTitle: "Bublinky",
       bubbleDesc: "Praskej 3D bublinky kolem axolotla!",
       singTitle: "Zpívánky",
       singDesc: "Zahraj noty a zazpívej si s axolotlem!",
       artTitle: "Výtvarka",
       artDesc: "Malování obrázků na zeď pokojíčku.",
-      swimTitle: "Plavání",
-      swimDesc: "Veselý plavecký závod v bazénu.",
+      swimTitle: "Plavání v bazénu",
+      swimDesc: "Skoč do bazénu a zaplavej si!",
       play: "Hrát",
       comingSoon: "Brzy",
       bubbleHud: "Bublinky: {score}",
@@ -125,6 +153,24 @@ export const STRINGS = {
       close: "Zavřít",
       savedToast: "Pohlednice uložena!"
     },
+    speech: {
+      soap: "Bublinky! Mňam, to voní! 🫧",
+      shower: "Teplá sprška, to je paráda! 🚿",
+      worm: "Mňam, žížalka! 🪱",
+      melon: "Sladký meloun! 🍉",
+      banana: "Banánek pro energii! 🍌",
+      night: "Dobrou noc, sladké sny... 🌙",
+      morning: "Dobré ránko! Jdeme si hrát! ☀️",
+      music: "Tancuj se mnou! 🎵",
+      hug: "Jéé, děkuji za objetí! 💖",
+      plushie: "Můj oblíbený méďa! 🧸",
+      car: "Vrrrm! Autíčko jede! 🚗",
+      swim: "Jupí, plavu v bazénu! 🏊",
+      splash: "Cák, cák! To je legrace! 💦",
+      sandbox: "Stavím hrad z písku! 🏖️",
+      slide: "Jupííí, jedu na skluzavce! 🛝",
+      twirl: "Podívej, jak mi to sluší! ✨"
+    },
     parentGate: {
       title: "Rodičovská brána",
       subtitle: "Bezpečné pro děti · Vyřešte jednoduchý příklad:",
@@ -133,49 +179,36 @@ export const STRINGS = {
       cancel: "Zrušit",
       wrong: "Zkus to prosím ještě jednou.",
       settingsTitle: "Nastavení pro rodiče",
-      safetyNote: "Axo Paxo respektuje soukromí dětí (COPPA / Google Play Families / Apple Kids): žádné sledování, žádné reklamy, žádné loot boxy.",
-      voiceNote: "Dabing: Hra je připravena na hlasové nahrávky v public/audio/voice/cz/ a en/.",
-      resetEgg: "Vrátit na vajíčko (testování)",
-      replayIntro: "Pustit úvodní 3D prohlídku",
-      resetConfirm: "Axolotl je zpátky ve vajíčku!",
-      familyPackTitle: "Rodinný balíček (náhled)",
-      familyPackDesc: "V plné verzi nabídne jednorázové odemknutí prémiových oblečků a nových pokojíčků bez předplatného, bez loot boxů a bez reklam. V této alfa verzi nic neúčtujeme — vyzkoušejte Hvězdný plášť zdarma!",
-      tryPreviewItem: "Vyzkoušet Hvězdný plášť (alfa zdarma)"
-    },
-    speech: {
-      soap: "Bublinky! Šimrá to!",
-      shower: "Jé, čistá vodička!",
-      worm: "Mňam, žížalka!",
-      melon: "Sladký melounek!",
-      banana: "Banánek! Mňam!",
-      night: "Dobrou noc... Zzz",
-      morning: "Dobré ráno!",
-      music: "La la la! Tančíme!",
-      hug: "Jůů, objetí!",
-      plushie: "Můj plyšáček!",
-      car: "Brm brm! Autíčko!"
+      safetyNote: "Axo Paxo respektuje soukromí dětí (COPPA / Google Play Families / Apple Kids). Žádné sledování, žádné cílené reklamy ani loot boxy.",
+      previewDoorsLabel: "Testovací režim: otevřít budoucí dveře (Šatník, Bazén, Zahrada)",
+      previewDoorsHint: "Pro plánování teď můžete do nových pokojů volně chodit. Při vydání je můžeme zamknout.",
+      resetBtn: "Nové vajíčko (Reset)",
+      closeBtn: "Zavřít"
     }
   },
   en: {
     brandShort: "Axo Paxo",
     appTitle: "Axo Paxo: My Sweet Axolotl",
-    subtitle: "3D dollhouse made by a kid for kids",
-    stages: ["Egg", "Baby", "Kindergartener", "Schoolkid", "Star"],
+    subtitle: "3D dollhouse by a kid, for kids",
+    stages: ["Egg", "Baby", "Toddler", "School Kid", "Star"],
     stageHints: [
       "Tap the egg!",
-      "Care for your baby!",
-      "Try Bubble Class!",
-      "Sing together!",
-      "Superstar axolotl!"
+      "Care for baby!",
+      "Try bubbles or the pool!",
+      "Sing & try new outfits!",
+      "Star Axolotl!"
     ],
     rooms: {
       bathroom: "Bath",
       dining: "Dining",
       bedroom: "Bed",
-      playroom: "Play"
+      playroom: "Play",
+      wardrobe: "Closet",
+      pool: "Pool",
+      garden: "Garden"
     },
     nav: {
-      wardrobe: "Dress",
+      wardrobe: "Closet",
       school: "School"
     },
     actions: {
@@ -188,27 +221,33 @@ export const STRINGS = {
       morning: "Morning",
       music: "Music",
       hug: "Hug",
-      plushie: "Plushie"
+      plushie: "Plushie",
+      dressup: "Outfits",
+      twirl: "Twirl",
+      swim: "Swim",
+      splash: "Splash",
+      sandbox: "Sandbox",
+      slide: "Slide"
     },
     doors: {
-      door_pool: "Pool & Aquarium · Soon! 🐠",
-      door_garden: "Garden & Pond · Soon! 🌿",
-      door_balcony: "Star Balcony · Soon! 🌟",
-      door_playground: "Playground & Park · Soon! 🌈"
+      door_spa: "Water Spa · Coming Soon! 🫧",
+      door_wardrobe: "Walk-in Closet · Planned Unlock 🔒",
+      door_pool: "Swimming Pool · Planned Unlock 🔒",
+      door_garden: "Terrace & Garden · Planned Unlock 🔒"
     },
     tour: {
       skip: "Play",
       steps: [
-        { badge: "✨ Axo Paxo", text: "Welcome to your 3D home!" },
-        { badge: "🛁 Bathroom", text: "Bubbles & warm shower" },
-        { badge: "🍽️ Dining", text: "Worm, melon & banana" },
-        { badge: "🌙 Bedroom", text: "Cozy night & sunny morning" },
-        { badge: "💖 Play & Doors", text: "Music, plushie & secret doors!" }
+        { badge: "✨ Axo Paxo", text: "Welcome to the 3D dollhouse!" },
+        { badge: "🛁 Bathroom", text: "Bubbles and a warm shower" },
+        { badge: "🍽️ Dining & Garden", text: "Yummy food & sunny terrace" },
+        { badge: "🌙 Bedroom & Closet", text: "Cozy sleep & magical wardrobe" },
+        { badge: "🏊 Playroom & Pool", text: "Music, plushie & swimming pool!" }
       ]
     },
     camera: {
-      room: "Room",
-      panorama: "360°",
+      overview: "Overview",
+      room: "Room 360°",
       recenter: "Reset"
     },
     hud: {
@@ -216,24 +255,31 @@ export const STRINGS = {
       prestige: "Prestige",
       photo: "Photo",
       parents: "Parents",
-      hint: "Hint",
+      hint: "Help",
       replayTour: "Tour",
       eggTapPrompt: "Tap! ({left}×)",
       hatchedBanner: "Yay! Your axolotl hatched!",
-      evolvedBanner: "Hooray! Evolved into {stage}!"
+      evolvedBanner: "Hooray! Evolved to {stage}!"
     },
     wardrobe: {
-      title: "Wardrobe & Colors",
-      colorsTitle: "Axolotl colors (all free!)",
-      accessoriesTitle: "Outfits & Accessories",
+      title: "Wardrobe & Outfits",
+      tabs: {
+        color: "Color",
+        casual: "Casual",
+        wedding: "Wedding",
+        halloween: "Halloween",
+        accessories: "Extras"
+      },
+      colorsTitle: "Axolotl Color (all free!)",
+      outfitsTitle: "Full Dresses & Costumes",
+      accessoriesTitle: "Cute Accessories (layer on any outfit!)",
+      noOutfit: "No Outfit",
       free: "Free",
       equipped: "Wearing",
       equip: "Wear",
       remove: "Take off",
       unlockPearls: "Unlock ({cost} 🫧)",
       notEnoughPearls: "Earn more pearls by caring or playing!",
-      familyPackBadge: "Family Pack",
-      familyPackBtn: "For Parents",
       colors: {
         pink: "Pink",
         aqua: "Aqua",
@@ -244,27 +290,39 @@ export const STRINGS = {
         pearl: "Pearl",
         rainbow: "Rainbow"
       },
+      outfits: {
+        none: "Natural",
+        hoodie: "Cozy Hoodie",
+        overalls: "Overalls",
+        sundress: "Sundress",
+        wedding_dress: "Wedding Dress",
+        tuxedo: "Little Tuxedo",
+        pumpkin: "Pumpkin Suit",
+        wizard: "Wizard Robe",
+        bat: "Bat Costume"
+      },
       items: {
-        bow: "Bow",
+        bow: "Ribbon Bow",
         crown: "Crown",
+        flower_wreath: "Flower Wreath",
+        star_clips: "Star Clips",
         sunglasses: "Shades",
-        goggles: "Goggles",
-        hat: "Hat",
-        backpack: "Backpack",
-        starcape: "Star Cape"
+        goggles: "Swim Goggles",
+        scarf: "Cozy Scarf",
+        backpack: "Backpack"
       }
     },
     school: {
-      title: "Kindergarten & School",
-      subtitle: "Minigames, singing & pearls!",
-      bubbleTitle: "Bubbles",
+      title: "School & Minigames",
+      subtitle: "Play, sing & earn pearls!",
+      bubbleTitle: "Bubble Pop",
       bubbleDesc: "Pop 3D bubbles around your axolotl!",
       singTitle: "Singing",
-      singDesc: "Tap musical notes to sing together!",
+      singDesc: "Tap musical notes and sing together!",
       artTitle: "Art Class",
-      artDesc: "Paint pictures for your room wall.",
-      swimTitle: "Swim Race",
-      swimDesc: "Splash and swim through glowing rings.",
+      artDesc: "Paint cute pictures for the room walls.",
+      swimTitle: "Pool Swim",
+      swimDesc: "Jump into the swimming pool!",
       play: "Play",
       comingSoon: "Soon",
       bubbleHud: "Bubbles: {score}",
@@ -274,41 +332,43 @@ export const STRINGS = {
     },
     photo: {
       title: "3D Photo Studio",
-      subtitle: "Your Axo Paxo postcard",
+      subtitle: "Postcard from Axo Paxo",
       saveShare: "Save (Parents)",
       retake: "Retake",
       close: "Close",
       savedToast: "Postcard saved!"
     },
+    speech: {
+      soap: "Bubbles! Smells so nice! 🫧",
+      shower: "Warm shower, yay! 🚿",
+      worm: "Yummy little worm! 🪱",
+      melon: "Sweet watermelon! 🍉",
+      banana: "Yummy banana! 🍌",
+      night: "Goodnight, sweet dreams... 🌙",
+      morning: "Good morning! Let's play! ☀️",
+      music: "Dance with me! 🎵",
+      hug: "Aww, thank you for the hug! 💖",
+      plushie: "My favorite teddy bear! 🧸",
+      car: "Vroom! Here goes the car! 🚗",
+      swim: "Yay, swimming in the pool! 🏊",
+      splash: "Splash, splash! So fun! 💦",
+      sandbox: "Building a sandcastle! 🏖️",
+      slide: "Wheee! Down the slide! 🛝",
+      twirl: "Look at my cute outfit! ✨"
+    },
     parentGate: {
-      title: "Parental Gate",
-      subtitle: "Kid-safe area · Please solve this quick math problem:",
+      title: "Parent Gate",
+      subtitle: "Kid-safe check · Solve this quick sum:",
       placeholder: "Answer",
       confirm: "Verify",
       cancel: "Cancel",
       wrong: "Please try again.",
       settingsTitle: "Parent Settings",
-      safetyNote: "Axo Paxo protects children's privacy (COPPA / Google Play Families / Apple Kids): no tracking, no ads, no loot boxes.",
-      voiceNote: "Voice Acting: Ready for custom recordings in public/audio/voice/cz/ and en/.",
-      resetEgg: "Reset to Egg (for testing)",
-      replayIntro: "Replay 3D Intro Tour",
-      resetConfirm: "Axolotl is back in its egg!",
-      familyPackTitle: "Family Pack (Preview)",
-      familyPackDesc: "In the full release, this offers a kid-safe one-time unlock of extra outfits and rooms—no subscriptions, no loot boxes, no ads. Try the Star Cape free in this alpha!",
-      tryPreviewItem: "Try Star Cape (Free Alpha Preview)"
-    },
-    speech: {
-      soap: "Bubbles! That tickles!",
-      shower: "Yay, sparkly water!",
-      worm: "Yum, a wiggly worm!",
-      melon: "Sweet watermelon!",
-      banana: "Banana! Yummy!",
-      night: "Good night... Zzz",
-      morning: "Good morning!",
-      music: "La la la! Dance time!",
-      hug: "Aww, big hug!",
-      plushie: "My favorite plushie!",
-      car: "Vroom vroom! Zoom!"
+      safetyNote: "Axo Paxo respects children's privacy (COPPA / Google Play Families / Apple Kids). No tracking, no targeted ads, no loot boxes.",
+      previewDoorsLabel: "Preview Mode: Unlock future doors (Wardrobe, Pool, Garden)",
+      previewDoorsHint: "Lets you enter all new rooms freely during planning. Can be locked for launch.",
+      resetBtn: "New Egg (Reset)",
+      closeBtn: "Close"
     }
   }
 } as const;

@@ -1,11 +1,41 @@
 import type { Lang } from "../i18n";
 
-export type RoomId = "bathroom" | "dining" | "bedroom" | "playroom";
+export type RoomId =
+  | "bathroom"
+  | "dining"
+  | "bedroom"
+  | "playroom"
+  | "wardrobe"
+  | "pool"
+  | "garden";
+
 export type TimeOfDay = "day" | "night";
-export type CameraMode = "room" | "panorama";
+export type CameraMode = "overview" | "room";
 export type ColorId = "pink" | "aqua" | "golden" | "lavender" | "mint" | "peach" | "pearl" | "rainbow";
-export type AccessorySlot = "head" | "eyes" | "back";
-export type AccessoryId = "bow" | "crown" | "sunglasses" | "goggles" | "hat" | "backpack" | "starcape";
+
+export type OutfitCategory = "casual" | "wedding" | "halloween";
+export type OutfitId =
+  | "none"
+  | "hoodie"
+  | "overalls"
+  | "sundress"
+  | "wedding_dress"
+  | "tuxedo"
+  | "pumpkin"
+  | "wizard"
+  | "bat";
+
+export type AccessorySlot = "head" | "eyes" | "neck" | "back";
+export type AccessoryId =
+  | "bow"
+  | "crown"
+  | "flower_wreath"
+  | "star_clips"
+  | "sunglasses"
+  | "goggles"
+  | "scarf"
+  | "backpack";
+
 export type NeedKey = "cleanliness" | "hunger" | "energy" | "happiness";
 
 export interface ColorDef {
@@ -18,14 +48,36 @@ export interface ColorDef {
 }
 
 export const AXOLOTL_COLORS: ColorDef[] = [
-  { id: "pink", bodyHex: 0xffb3cf, bellyHex: 0xffe4ef, gillHex: 0xff5f9e, swatchCss: "linear-gradient(135deg,#ffb3cf,#ff6fa8)" },
-  { id: "aqua", bodyHex: 0x8be9fd, bellyHex: 0xdffaff, gillHex: 0x22b8cf, swatchCss: "linear-gradient(135deg,#8be9fd,#22b8cf)" },
-  { id: "golden", bodyHex: 0xffe082, bellyHex: 0xfff8dc, gillHex: 0xff9f1c, swatchCss: "linear-gradient(135deg,#ffe082,#ffaa33)" },
-  { id: "lavender", bodyHex: 0xd0bfff, bellyHex: 0xf3ecff, gillHex: 0x9775fa, swatchCss: "linear-gradient(135deg,#d0bfff,#9775fa)" },
-  { id: "mint", bodyHex: 0x96f2d7, bellyHex: 0xe6fcf5, gillHex: 0x20c997, swatchCss: "linear-gradient(135deg,#96f2d7,#20c997)" },
-  { id: "peach", bodyHex: 0xffcba4, bellyHex: 0xfff0e5, gillHex: 0xff7b54, swatchCss: "linear-gradient(135deg,#ffcba4,#ff7b54)" },
-  { id: "pearl", bodyHex: 0xf8f9fa, bellyHex: 0xffffff, gillHex: 0xff8fab, swatchCss: "linear-gradient(135deg,#ffffff,#ffd6e7)" },
-  { id: "rainbow", bodyHex: 0xffc6ff, bellyHex: 0xfffffc, gillHex: 0x9bf6ff, swatchCss: "linear-gradient(135deg,#ffadad,#ffd6a5,#fdffb6,#caffbf,#9bf6ff,#bdb2ff)", rainbow: true }
+  { id: "pink", bodyHex: 0xf7a8c4, bellyHex: 0xffe3ee, gillHex: 0xf25c96, swatchCss: "linear-gradient(135deg,#f7a8c4,#f25c96)" },
+  { id: "aqua", bodyHex: 0x7dd9ed, bellyHex: 0xd9f7fc, gillHex: 0x1ea8bf, swatchCss: "linear-gradient(135deg,#7dd9ed,#1ea8bf)" },
+  { id: "golden", bodyHex: 0xf7d574, bellyHex: 0xfff5d4, gillHex: 0xf59718, swatchCss: "linear-gradient(135deg,#f7d574,#f59718)" },
+  { id: "lavender", bodyHex: 0xc8b4f7, bellyHex: 0xefe7ff, gillHex: 0x8b68eb, swatchCss: "linear-gradient(135deg,#c8b4f7,#8b68eb)" },
+  { id: "mint", bodyHex: 0x8ae8cb, bellyHex: 0xe0faf1, gillHex: 0x1cbf8e, swatchCss: "linear-gradient(135deg,#8ae8cb,#1cbf8e)" },
+  { id: "peach", bodyHex: 0xf7c099, bellyHex: 0xffece0, gillHex: 0xf2714b, swatchCss: "linear-gradient(135deg,#f7c099,#f2714b)" },
+  { id: "pearl", bodyHex: 0xf0eef2, bellyHex: 0xfbf9fc, gillHex: 0xf484a3, swatchCss: "linear-gradient(135deg,#f7f5f8,#f7c6da)" },
+  { id: "rainbow", bodyHex: 0xf7b8f5, bellyHex: 0xfffaf5, gillHex: 0x8ce8f7, swatchCss: "linear-gradient(135deg,#ffadad,#ffd6a5,#fdffb6,#caffbf,#9bf6ff,#bdb2ff)", rainbow: true }
+];
+
+export interface OutfitDef {
+  id: OutfitId;
+  category: OutfitCategory;
+  icon: string;
+  swatchCss: string;
+  costPearls: number;
+}
+
+export const OUTFITS: OutfitDef[] = [
+  // Casual (Civilní)
+  { id: "hoodie", category: "casual", icon: "🧥", swatchCss: "linear-gradient(135deg,#99f6e4,#5eead4)", costPearls: 0 },
+  { id: "overalls", category: "casual", icon: "👖", swatchCss: "linear-gradient(135deg,#60a5fa,#3b82f6)", costPearls: 0 },
+  { id: "sundress", category: "casual", icon: "👗", swatchCss: "linear-gradient(135deg,#fda4af,#fb7185)", costPearls: 0 },
+  // Wedding & Formal (Svatba)
+  { id: "wedding_dress", category: "wedding", icon: "👰", swatchCss: "linear-gradient(135deg,#fff7ed,#fce7f3)", costPearls: 0 },
+  { id: "tuxedo", category: "wedding", icon: "🤵", swatchCss: "linear-gradient(135deg,#475569,#1e293b)", costPearls: 0 },
+  // Halloween
+  { id: "pumpkin", category: "halloween", icon: "🎃", swatchCss: "linear-gradient(135deg,#fb923c,#ea580c)", costPearls: 0 },
+  { id: "wizard", category: "halloween", icon: "🧙", swatchCss: "linear-gradient(135deg,#7c3aed,#312e81)", costPearls: 0 },
+  { id: "bat", category: "halloween", icon: "🦇", swatchCss: "linear-gradient(135deg,#581c87,#1e1b4b)", costPearls: 0 }
 ];
 
 export interface AccessoryDef {
@@ -33,17 +85,17 @@ export interface AccessoryDef {
   slot: AccessorySlot;
   icon: string;
   costPearls: number;
-  isFamilyPack?: boolean;
 }
 
 export const ACCESSORIES: AccessoryDef[] = [
   { id: "bow", slot: "head", icon: "🎀", costPearls: 0 },
-  { id: "crown", slot: "head", icon: "👑", costPearls: 20 },
-  { id: "hat", slot: "head", icon: "🎩", costPearls: 25 },
-  { id: "sunglasses", slot: "eyes", icon: "🕶️", costPearls: 15 },
-  { id: "goggles", slot: "eyes", icon: "🥽", costPearls: 20 },
-  { id: "backpack", slot: "back", icon: "🎒", costPearls: 30 },
-  { id: "starcape", slot: "back", icon: "✨", costPearls: 0, isFamilyPack: true }
+  { id: "crown", slot: "head", icon: "👑", costPearls: 0 },
+  { id: "flower_wreath", slot: "head", icon: "🌸", costPearls: 0 },
+  { id: "star_clips", slot: "head", icon: "⭐", costPearls: 0 },
+  { id: "sunglasses", slot: "eyes", icon: "🕶️", costPearls: 0 },
+  { id: "goggles", slot: "eyes", icon: "🥽", costPearls: 0 },
+  { id: "scarf", slot: "neck", icon: "🧣", costPearls: 0 },
+  { id: "backpack", slot: "back", icon: "🎒", costPearls: 0 }
 ];
 
 export const STAGE_XP_THRESHOLDS = [0, 1, 45, 110, 200];
@@ -57,16 +109,19 @@ export interface GameStateData {
   pearls: number;
   careCount: number;
   colorId: ColorId;
+  ownedOutfits: OutfitId[];
+  equippedOutfit: OutfitId;
   ownedItems: AccessoryId[];
   equipped: Partial<Record<AccessorySlot, AccessoryId>>;
   activeRoom: RoomId;
   timeOfDay: TimeOfDay;
   cameraMode: CameraMode;
+  previewUnlockDoors: boolean;
   muted: boolean;
   needs: Record<NeedKey, number>;
 }
 
-const STORAGE_KEY = "axodream_3d_alpha_v2";
+const STORAGE_KEY = "axopaxo_3d_v3";
 
 function createDefaultState(): GameStateData {
   return {
@@ -75,14 +130,17 @@ function createDefaultState(): GameStateData {
     stage: 0,
     eggTaps: 0,
     xp: 0,
-    pearls: 30,
+    pearls: 40,
     careCount: 0,
     colorId: "pink",
-    ownedItems: ["bow"],
-    equipped: {},
+    ownedOutfits: ["hoodie", "overalls", "sundress", "wedding_dress", "tuxedo", "pumpkin", "wizard", "bat"],
+    equippedOutfit: "sundress",
+    ownedItems: ["bow", "crown", "flower_wreath", "star_clips", "sunglasses", "goggles", "scarf", "backpack"],
+    equipped: { head: "bow" },
     activeRoom: "bathroom",
     timeOfDay: "day",
-    cameraMode: "room",
+    cameraMode: "overview",
+    previewUnlockDoors: true,
     muted: false,
     needs: {
       cleanliness: 65,
@@ -113,8 +171,9 @@ export class GameStore {
         ...def,
         ...parsed,
         needs: { ...def.needs, ...(parsed.needs ?? {}) },
-        equipped: { ...(parsed.equipped ?? {}) },
-        ownedItems: Array.isArray(parsed.ownedItems) ? parsed.ownedItems : def.ownedItems
+        equipped: { ...(parsed.equipped ?? def.equipped) },
+        ownedItems: Array.isArray(parsed.ownedItems) ? parsed.ownedItems : def.ownedItems,
+        ownedOutfits: Array.isArray(parsed.ownedOutfits) ? parsed.ownedOutfits : def.ownedOutfits
       };
     } catch {
       return createDefaultState();
@@ -160,6 +219,11 @@ export class GameStore {
     this.emit();
   }
 
+  setPreviewUnlockDoors(unlocked: boolean): void {
+    this.state.previewUnlockDoors = unlocked;
+    this.emit();
+  }
+
   setRoom(room: RoomId): void {
     this.state.activeRoom = room;
     this.emit();
@@ -177,6 +241,14 @@ export class GameStore {
 
   setColor(colorId: ColorId): void {
     this.state.colorId = colorId;
+    this.emit();
+  }
+
+  setOutfit(outfitId: OutfitId): void {
+    if (outfitId !== "none" && !this.state.ownedOutfits.includes(outfitId)) {
+      this.state.ownedOutfits.push(outfitId);
+    }
+    this.state.equippedOutfit = outfitId;
     this.emit();
   }
 
@@ -205,7 +277,6 @@ export class GameStore {
         this.state.needs[k] = Math.max(20, Math.min(100, this.state.needs[k] + delta));
       }
     }
-    // Gentle gradual decay of other needs so kids always have fun care actions to do
     for (const k of ["cleanliness", "hunger", "energy", "happiness"] as NeedKey[]) {
       if (!needUpdates || !(k in needUpdates)) {
         this.state.needs[k] = Math.max(35, this.state.needs[k] - 2);
@@ -237,18 +308,10 @@ export class GameStore {
     return true;
   }
 
-  grantPreviewItem(id: AccessoryId): void {
-    if (!this.state.ownedItems.includes(id)) {
-      this.state.ownedItems.push(id);
-    }
-    const def = ACCESSORIES.find((a) => a.id === id);
-    if (def) this.state.equipped[def.slot] = id;
-    this.emit();
-  }
-
   toggleEquip(id: AccessoryId): void {
     const def = ACCESSORIES.find((a) => a.id === id);
-    if (!def || !this.state.ownedItems.includes(id)) return;
+    if (!def) return;
+    if (!this.state.ownedItems.includes(id)) this.state.ownedItems.push(id);
     if (this.state.equipped[def.slot] === id) {
       delete this.state.equipped[def.slot];
     } else {
@@ -258,7 +321,7 @@ export class GameStore {
   }
 
   getPrestigeStars(): number {
-    const score = this.state.stage * 20 + this.state.ownedItems.length * 10 + Math.min(30, this.state.careCount * 2);
+    const score = this.state.stage * 20 + this.state.ownedOutfits.length * 4 + Math.min(30, this.state.careCount * 2);
     if (score >= 110) return 5;
     if (score >= 80) return 4;
     if (score >= 50) return 3;
@@ -278,9 +341,11 @@ export class GameStore {
   resetToEgg(): void {
     const lang = this.state.lang;
     const muted = this.state.muted;
+    const previewUnlockDoors = this.state.previewUnlockDoors;
     this.state = createDefaultState();
     this.state.lang = lang;
     this.state.muted = muted;
+    this.state.previewUnlockDoors = previewUnlockDoors;
     this.state.introSeen = true;
     this.emit();
   }
