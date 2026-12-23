@@ -19,6 +19,14 @@ import { buildKitchenExtras, buildShop, buildShopArch, buildTeaSet } from "./Kit
 
 export type DoorId = "door_spa" | "door_wardrobe" | "door_pool" | "door_garden";
 
+/** Doorway geometry: the door plane sits at axis=c, spanning [min,max]; pos/neg are safe spots on either side. */
+export const DOOR_SPECS: Record<DoorId, { axis: "x" | "z"; c: number; min: number; max: number; pos: number; neg: number }> = {
+  door_pool: { axis: "x", c: -4.92, min: 1.75, max: 3.15, pos: -4.15, neg: -5.7 },
+  door_wardrobe: { axis: "x", c: -4.92, min: -3.15, max: -1.75, pos: -4.15, neg: -5.7 },
+  door_garden: { axis: "x", c: 4.92, min: 1.75, max: 3.15, pos: 5.7, neg: 4.15 },
+  door_spa: { axis: "z", c: -4.92, min: 1.75, max: 3.15, pos: -4.15, neg: -5.7 }
+};
+
 export interface RoomMeta {
   id: RoomId;
   center: THREE.Vector3;

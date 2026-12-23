@@ -16,6 +16,7 @@ import type { AudioManager } from "../audio/AudioManager";
 import type { SceneController } from "../scene/SceneController";
 import type { FoodType } from "../scene/EffectsManager";
 import type { DoorId } from "../scene/WorldBuilder";
+const DOOR_FOR_ROOM: Partial<Record<RoomId, DoorId>> = { bathroom: "door_pool", pool: "door_pool", playroom: "door_spa", kumbal: "door_spa", bedroom: "door_wardrobe", wardrobe: "door_wardrobe", garden: "door_garden", shop: "door_garden" };
 import { renderIcon3D, renderPointingHandSvg, type Icon3DKey } from "./Icons3D";
 import { ColoringModal } from "./ColoringModal";
 import { RetroGameModal } from "./RetroGameModal";
@@ -193,7 +194,20 @@ export class AppUI {
     }
   }
 
+  toggleDoor(id: DoorId): void {
+    const open = this.scene.toggleDoor(id);
+    this.audio.playDoorLatch(!open);
+    const en = this.store.get().lang === "en";
+    this.showToast(open ? (en ? "Door open 🚪" : "Dveře otevřené 🚪") : (en ? "Door closed 🚪" : "Dveře zavřené 🚪"), 1600);
+    this.render();
+  }
+
   enterRoom(room: RoomId): void {
+    // Walking to or from a room behind a closed door opens it first so the axolotl never gets stuck.
+    for (const r of [this.store.get().activeRoom, room]) {
+      const d = DOOR_FOR_ROOM[r];
+      if (d && !this.scene.isDoorOpen(d)) { this.scene.setDoorOpen(d, true); this.audio.playDoorLatch(false); }
+    }
     const s = this.store.get();
     const tr = t(s.lang);
     if (PREVIEW_ROOMS.has(room) && !s.previewUnlockDoors) {
@@ -216,20 +230,8 @@ export class AppUI {
     const s = this.store.get();
     const tr = t(s.lang);
 
-    if (tag === "door_spa") {
-      this.enterRoom("kumbal");
-      return;
-    }
-    if (tag === "door_wardrobe") {
-      this.enterRoom("wardrobe");
-      return;
-    }
-    if (tag === "door_pool") {
-      this.enterRoom("pool");
-      return;
-    }
-    if (tag === "door_garden") {
-      this.enterRoom("garden");
+    if (tag === "door_spa" || tag === "door_wardrobe" || tag === "door_pool" || tag === "door_garden") {
+      this.toggleDoor(tag);
       return;
     }
 
@@ -443,6 +445,10 @@ export class AppUI {
   }
 
   private doAction(action: string): void {
+    if (action.startsWith("doortoggle:")) {
+      this.toggleDoor(action.slice(11) as DoorId);
+      return;
+    }
     if (action.startsWith("kumbal_") || action.startsWith("shop_") || ["kitchen_tv", "fridge", "stove", "chair_north"].includes(action)) {
       this.handleObjectInteract(action);
       return;
@@ -658,6 +664,7 @@ export class AppUI {
         `
           )
           .join("")}
+        ${this.renderDoorButton(s)}
       </div>
     `;
   }
@@ -1216,6 +1223,15 @@ export class AppUI {
     }
     this.minigame = null;
     this.render();
+  }
+
+  private renderDoorButton(s: GameStateData): string {
+    const d = DOOR_FOR_ROOM[s.activeRoom];
+    if (!d) return "";
+    const open = this.scene.isDoorOpen(d);
+    const en = s.lang === "en";
+    const label = open ? (en ? "Close door" : "Zavřít dveře") : (en ? "Open door" : "Otevřít dveře");
+    return `<button class="action-btn door-toggle-btn" data-action="doortoggle:${d}" aria-label="${label}"><span class="door-emoji">${open ? "🚪" : "🔓"}</span><span>${label}</span></button>`;
   }
 
   private renderJoystick(s: GameStateData, isTour: boolean): string {

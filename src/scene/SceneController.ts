@@ -8,6 +8,9 @@ import {
   resolveWorldCollision,
   ROOM_META,
   type DoorId,
+  DOOR_SPECS,
+  type ObstacleCollider,
+  type WalkRect,
   type WorldRefs,
   updateMirror
 } from "./WorldBuilder";
@@ -239,6 +242,10 @@ export class SceneController {
   private plushieBounceTimer = 0;
   private beachBallBounceTimer = 0;
   private previewUnlockDoors = true;
+  /** Interior doors start OPEN; each can be swung closed/open by tapping it or the Door button. */
+  private doorOpen: Record<DoorId, boolean> = { door_spa: true, door_wardrobe: true, door_pool: true, door_garden: true };
+  private doorColliders: Partial<Record<DoorId, ObstacleCollider>> = {};
+  private doorRects: Partial<Record<DoorId, WalkRect>> = {};
   private doorShakeTimers: Record<DoorId, number> = {
     door_spa: 0,
     door_wardrobe: 0,
@@ -387,6 +394,7 @@ export class SceneController {
       camTarget: { x: +this.controls.target.x.toFixed(4), y: +this.controls.target.y.toFixed(4), z: +this.controls.target.z.toFixed(4) },
       isTransitioning: Boolean(this.camTransition),
       walkQueueLen: this.walkQueue.length,
+      doorOpen: { ...this.doorOpen },
       renderInfo: {
         calls: this.outlinePass.lastSceneCalls,
         triangles: this.outlinePass.lastSceneTriangles,
@@ -655,6 +663,63 @@ export class SceneController {
       duration: 0.42,
       onLand: then
     };
+  }
+
+  isDoorOpen(id: DoorId): boolean {
+    return this.doorOpen[id];
+  }
+
+  /** Swing a door open or closed; a closed door blocks its doorway and gently nudges the axolotl out of it. */
+  setDoorOpen(id: DoorId, open: boolean): void {
+    if (this.doorOpen[id] === open) return;
+    this.doorOpen[id] = open;
+    const spec = DOOR_SPECS[id];
+    const obs = this.world.obstacles;
+    const existing = this.doorColliders[id];
+    if (existing) {
+      const i = obs.indexOf(existing);
+      if (i >= 0) obs.splice(i, 1);
+      delete this.doorColliders[id];
+    }
+    const rects = this.world.walkRects;
+    const removed = this.doorRects[id];
+    if (removed) {
+      if (!rects.includes(removed)) rects.push(removed);
+      delete this.doorRects[id];
+    }
+    if (open) return;
+    // Remove the narrow doorway connector so even a big frame step can never tunnel through a closed door.
+    const mid = (spec.min + spec.max) / 2;
+    const cx = spec.axis === "x" ? spec.c : mid;
+    const cz = spec.axis === "x" ? mid : spec.c;
+    const conn = rects.find((r) => cx >= r.minX && cx <= r.maxX && cz >= r.minZ && cz <= r.maxZ && (r.maxX - r.minX) < 2.2 && (r.maxZ - r.minZ) < 2.2);
+    if (conn) {
+      rects.splice(rects.indexOf(conn), 1);
+      this.doorRects[id] = conn;
+    }
+    const t = 0.11;
+    const col: ObstacleCollider = spec.axis === "x"
+      ? { kind: "box", minX: spec.c - t, maxX: spec.c + t, minZ: spec.min - 0.2, maxZ: spec.max + 0.2 }
+      : { kind: "box", minX: spec.min - 0.2, maxX: spec.max + 0.2, minZ: spec.c - t, maxZ: spec.c + t };
+    obs.push(col);
+    this.doorColliders[id] = col;
+    // Never trap the axolotl inside a closing doorway: step it aside to the nearer room.
+    const p = this.axoPos;
+    const along = spec.axis === "x" ? p.z : p.x;
+    const across = spec.axis === "x" ? p.x : p.z;
+    if (along >= spec.min - 0.45 && along <= spec.max + 0.45 && Math.abs(across - spec.c) < 0.6) {
+      const target = across >= spec.c ? spec.pos : spec.neg;
+      if (spec.axis === "x") p.x = target; else p.z = target;
+      this.walkQueue.length = 0;
+      const safe = resolveWorldCollision(new THREE.Vector3(p.x, 0.04, p.z), this.world.walkRects, this.world.obstacles);
+      p.copy(safe);
+      this.axolotl.root.position.copy(p);
+    }
+  }
+
+  toggleDoor(id: DoorId): boolean {
+    this.setDoorOpen(id, !this.doorOpen[id]);
+    return this.doorOpen[id];
   }
 
   triggerDoorKnock(doorId: DoorId): void {
@@ -1505,11 +1570,11 @@ export class SceneController {
         const decay = this.doorShakeTimers[id] / 0.7;
         hinge.rotation.y = Math.sin(elapsed * 42) * 0.1 * decay;
       } else {
-        const shouldOpen = true;
+        const shouldOpen = this.doorOpen[id];
         const padlock = this.world.doors[id]?.userData?.padlock as THREE.Group | undefined;
-        if (padlock) padlock.visible = !shouldOpen;
-        const targetRot = shouldOpen ? -1.42 : 0;
-        hinge.rotation.y += (targetRot - hinge.rotation.y) * Math.min(1, dt * 10);
+        if (padlock) padlock.visible = false;
+        const targetRot = shouldOpen ? -1.52 : 0;
+        hinge.rotation.y += (targetRot - hinge.rotation.y) * Math.min(1, dt * 6);
       }
     }
 

@@ -157,6 +157,13 @@ export class AudioManager {
     notes.forEach((n, i) => this.playTone(n, step * 1.4, type, volume, i * step));
   }
 
+  /** Soft wooden door swing creak + latch click. */
+  playDoorLatch(closing: boolean): void {
+    this.playTone(closing ? 150 : 210, 0.12, "triangle", 0.12, 0);
+    this.playTone(closing ? 120 : 260, 0.05, "square", 0.05, closing ? 0.32 : 0.05);
+    this.playTone(closing ? 880 : 660, 0.06, "sine", 0.05, closing ? 0.34 : 0.1);
+  }
+
   playDoorKnock(): void {
     // Soft playful wooden knock-knock + sparkle chime
     this.playTone(190, 0.06, "triangle", 0.18, 0);
