@@ -28,8 +28,10 @@ import {
   isFridgeOpen,
   setFridgeOpen,
   startCooking,
-  updateKitchen
+  updateKitchen,
+  SHOP_OFFSET
 } from "./KitchenShop";
+import { updateTown, playGiftUnwrap, GIFT, type ToyKind } from "./Town";
 import { ScreenSpaceOutlinePass } from "./OutlinePass";
 import { EffectsManager, type FoodType } from "./EffectsManager";
 
@@ -123,16 +125,27 @@ const ROOM_EDGES: Record<RoomId, { to: RoomId; via: THREE.Vector3 }[]> = {
   pool: [{ to: "bathroom", via: new THREE.Vector3(-4.92, 0.04, 2.45) }],
   garden: [
     { to: "dining", via: new THREE.Vector3(4.92, 0.04, 2.45) },
-    { to: "shop", via: new THREE.Vector3(6.5, 0.04, 0.1) }
+    { to: "town", via: new THREE.Vector3(6.5, 0.04, -0.2) }
   ],
-  shop: [{ to: "garden", via: new THREE.Vector3(6.5, 0.04, 0.1) }]
+  // Outdoor Town: road from the garden gate, then a plaza with three walk-in buildings
+  town: [
+    { to: "garden", via: new THREE.Vector3(6.5, 0.04, -0.2) },
+    { to: "shop", via: new THREE.Vector3(23.55, 0.04, -2.3) },
+    { to: "gifthouse", via: new THREE.Vector3(28.5, 0.04, -2.3) },
+    { to: "school", via: new THREE.Vector3(33.5, 0.04, -2.3) }
+  ],
+  shop: [{ to: "town", via: new THREE.Vector3(23.55, 0.04, -2.3) }],
+  gifthouse: [{ to: "town", via: new THREE.Vector3(28.5, 0.04, -2.3) }],
+  school: [{ to: "town", via: new THREE.Vector3(33.5, 0.04, -2.3) }]
 };
 
 function detectRoomAt(pos: THREE.Vector3): RoomId {
   if (pos.z < -4.92 && pos.x > -0.2) return "kumbal";
   if (pos.x < -4.92 && pos.z >= 0) return "pool";
   if (pos.x < -4.92) return "wardrobe";
-  if (pos.x > 4.92 && pos.z < 0.1) return "shop";
+  if (pos.x > 21 && pos.z < -2.6) return pos.x < 26 ? "shop" : pos.x < 30.95 ? "gifthouse" : "school";
+  if (pos.x > 4.92 && pos.z < 0.1) return "town";
+  if (pos.x > 10.2) return "town";
   if (pos.x > 4.92) return "garden";
   if (pos.x < 0 && pos.z >= 0) return "bathroom";
   if (pos.x >= 0 && pos.z >= 0) return "dining";
@@ -490,7 +503,7 @@ export class SceneController {
   }
 
   getProjectedMapRoomPositions(): { id: RoomId; x: number; y: number; visible: boolean }[] {
-    const rooms: RoomId[] = ["bathroom", "dining", "bedroom", "playroom", "wardrobe", "pool", "kumbal", "garden", "shop"];
+    const rooms: RoomId[] = ["bathroom", "dining", "bedroom", "playroom", "wardrobe", "pool", "kumbal", "garden"];
     const w = window.innerWidth;
     const h = window.innerHeight;
     this.camera.updateMatrixWorld();
@@ -905,6 +918,40 @@ export class SceneController {
     this.axolotl.triggerMood("happy", 1.6);
   }
 
+  private carriedMesh: THREE.Group | null = null;
+
+  /** Show (or clear) the toy / goodie the axolotl carries along, floating right beside its paw. */
+  setCarried(mesh: THREE.Group | null): void {
+    if (this.carriedMesh) this.carriedMesh.removeFromParent();
+    this.carriedMesh = mesh;
+    if (mesh) {
+      mesh.traverse((c) => { c.userData.noContour = true; c.castShadow = false; delete c.userData.interact; });
+      this.scene.add(mesh);
+      this.effects.spawnBurst(this.axoPos.clone().add(new THREE.Vector3(0.3, 0.6, 0)), 0xfde047, 10);
+    }
+    this.shadowDirty = true;
+  }
+
+  /** Walk to an exact spot inside a room, face a direction, then run a callback. */
+  walkToSpot(room: RoomId, spot: THREE.Vector3, yaw: number, then: () => void): void {
+    this.exitSpecialSpot(() => {
+      const path = buildRoomPath(detectRoomAt(this.axoPos), room);
+      path[path.length - 1] = spot.clone();
+      this.walkQueue = path;
+      this.onWalkComplete = () => { this.axolotl.root.rotation.y = yaw; then(); };
+    });
+  }
+
+  /** Dárkovna: walk to the counter and unwrap today's gift with sparkles & confetti. */
+  performGiftUnwrap(kind: ToyKind, onDone: () => void): void {
+    this.walkToSpot("gifthouse", GIFT.spot, Math.PI, () => {
+      const p = playGiftUnwrap(kind, () => { this.axolotl.triggerMood("twirl", 2.0); this.effects.spawnHearts(this.axoPos, 8); onDone(); });
+      this.axolotl.triggerMood("happy", 2.6);
+      for (const c of [0xf9a8d4, 0xfde047, 0xa5b4fc, 0x86efac]) this.effects.spawnBurst(p, c, 14);
+      this.effects.spawnHearts(p, 6);
+    });
+  }
+
   /** Small sparkle when an item is popped into the basket. */
   performShopPick(): void {
     this.effects.spawnBurst(this.axoPos.clone().add(new THREE.Vector3(0, 0.7, 0)), 0xfde047, 8);
@@ -921,7 +968,7 @@ export class SceneController {
         this.axolotl.root.rotation.y = sp.yaw;
         const n = checkoutBasket();
         this.axolotl.triggerMood("happy", 2.2);
-        const scanner = new THREE.Vector3(9.1, 1.0, -2.95);
+        const scanner = new THREE.Vector3(9.1, 1.0, -2.95).add(SHOP_OFFSET);
         this.effects.spawnBurst(scanner, 0xf472b6, 18);
         this.effects.spawnHearts(this.axoPos, 6);
         onScan(n);
@@ -1844,6 +1891,13 @@ export class SceneController {
     this.egg.update(dt, elapsed);
     this.axolotl.update(dt, elapsed, isWalking);
     this.effects.update(dt, elapsed);
+    updateTown(dt, elapsed);
+    if (this.carriedMesh) {
+      const yaw = this.axolotl.root.rotation.y;
+      const off = new THREE.Vector3(0.0, 0, -0.18).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+      this.carriedMesh.position.set(this.axoPos.x + off.x, this.axoPos.y + 0.78 + Math.sin(elapsed * 3) * 0.03, this.axoPos.z + off.z);
+      this.carriedMesh.rotation.y = yaw + Math.sin(elapsed * 1.5) * 0.3;
+    }
     const greeted = updateShop(dt, elapsed, this.axoPos);
     if (greeted && this.currentStage > 0) {
       const fp = friendReact(greeted);

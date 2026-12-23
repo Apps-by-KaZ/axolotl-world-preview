@@ -306,6 +306,8 @@ export function buildKitchenExtras(root: THREE.Group): void {
 }
 
 // ---------------- SHOP (Obchod) ----------------
+/** The Shop now stands in the outdoor Town; its interior is built locally and shifted by this offset. */
+export const SHOP_OFFSET = new THREE.Vector3(16, 0, -2);
 export const SHOP_SPOTS = {
   snacks: { spot: new THREE.Vector3(7.85, 0.04, -3.75), yaw: Math.PI },
   cooler: { spot: new THREE.Vector3(6.3, 0.04, -3.7), yaw: Math.PI },
@@ -313,6 +315,7 @@ export const SHOP_SPOTS = {
   toys: { spot: new THREE.Vector3(7.2, 0.04, -2.05), yaw: Math.PI },
   fruit: { spot: new THREE.Vector3(6.45, 0.04, -2.2), yaw: -Math.PI / 2 }
 };
+for (const v of Object.values(SHOP_SPOTS)) v.spot.add(SHOP_OFFSET);
 export type ShopSpot = keyof typeof SHOP_SPOTS;
 
 function makeSignTexture(lines: string[]): THREE.CanvasTexture {
@@ -361,7 +364,7 @@ export function buildShopArch(root: THREE.Group, x: number, z: number): void {
   g.add(arch);
   const board = rb(1.2, 0.48, 0.06, wood, 0, 1.98, 0.07, 0.05);
   g.add(board);
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 0.44), new THREE.MeshBasicMaterial({ map: makeSignTexture(["🛍️ Obchod", "Shop"]), transparent: true }));
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 0.44), new THREE.MeshBasicMaterial({ map: makeSignTexture(["Městečko", "To Town ➔"]), transparent: true }));
   sign.position.set(0, 1.98, 0.105);
   sign.userData.noContour = true;
   g.add(sign);
@@ -374,7 +377,7 @@ export function buildShopArch(root: THREE.Group, x: number, z: number): void {
     st.receiveShadow = true;
     g.add(st);
   }
-  finish(g, "shop_arch");
+  finish(g, "town_gate");
   root.add(g);
 }
 
@@ -602,11 +605,12 @@ export function friendReact(id: FriendId): THREE.Vector3 | null {
   const f = friends.find((x) => x.id === id);
   if (!f) return null;
   f.hop = 1;
-  return f.g.position.clone().add(new THREE.Vector3(0, 0.7, 0));
+  return f.g.position.clone().add(SHOP_OFFSET).add(new THREE.Vector3(0, 0.7, 0));
 }
 
 /** Per-frame idle animation; returns a friend id that the axolotl just walked close to. */
-export function updateShop(dt: number, elapsed: number, axo: THREE.Vector3): FriendId | null {
+export function updateShop(dt: number, elapsed: number, axoWorld: THREE.Vector3): FriendId | null {
+  const axo = axoWorld.clone().sub(SHOP_OFFSET);
   let greeted: FriendId | null = null;
   for (const f of friends) {
     const t = elapsed + f.phase;
@@ -643,7 +647,7 @@ let beltItems: THREE.Group | null = null;
 let scanFlash: THREE.Mesh | null = null;
 let scanT = 0;
 const basketKinds: ShopItemKind[] = [];
-export const CHECKOUT_POS = new THREE.Vector3(9.15, 0.04, -2.7);
+export const CHECKOUT_POS = new THREE.Vector3(9.15, 0.04, -2.7).add(SHOP_OFFSET);
 
 export function basketCount(): number { return basketKinds.length; }
 
@@ -834,7 +838,7 @@ export function buildShop(root: THREE.Group): void {
 
   // Checkout counter on the east side facing into the shop (west)
   const co = buildCheckout();
-  co.position.copy(CHECKOUT_POS);
+  co.position.copy(CHECKOUT_POS).sub(SHOP_OFFSET);
   co.rotation.y = -Math.PI / 2;
   finish(co, "shop_checkout");
   root.add(co);

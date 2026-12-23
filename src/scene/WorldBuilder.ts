@@ -15,7 +15,8 @@ import {
   makeWoodPlankTextures
 } from "./ProceduralTextures";
 import { buildFood } from "./FoodModels";
-import { buildKitchenExtras, buildShop, buildShopArch, buildTeaSet } from "./KitchenShop";
+import { buildKitchenExtras, buildShop, buildShopArch, buildTeaSet, SHOP_OFFSET } from "./KitchenShop";
+import { buildTown, buildArrowSignpost, tagAll as townTag } from "./Town";
 
 export type DoorId = "door_spa" | "door_wardrobe" | "door_pool" | "door_garden";
 
@@ -113,12 +114,34 @@ export const ROOM_META: Record<RoomId, RoomMeta> = {
     bounds: { minX: 5.55, maxX: 9.55, minZ: 0.55, maxZ: 4.3 },
     cameraOffset: new THREE.Vector3(9.1, 3.35, 6.25)
   },
+  // ===== Outdoor Town (Městečko): far from home, reached along the road from the garden gate =====
+  town: {
+    id: "town",
+    center: new THREE.Vector3(28.5, 0.55, -1.0),
+    walkSpot: new THREE.Vector3(27.0, 0.04, -0.4),
+    bounds: { minX: 19.0, maxX: 37.2, minZ: -2.75, maxZ: 1.75 },
+    cameraOffset: new THREE.Vector3(28.5, 6.5, 7.5)
+  },
   shop: {
     id: "shop",
-    center: new THREE.Vector3(7.55, 0.55, -2.45),
-    walkSpot: new THREE.Vector3(6.55, 0.04, -1.45),
-    bounds: { minX: 5.55, maxX: 9.55, minZ: -4.3, maxZ: -0.6 },
-    cameraOffset: new THREE.Vector3(9.0, 3.3, 1.35)
+    center: new THREE.Vector3(23.55, 0.55, -4.45),
+    walkSpot: new THREE.Vector3(22.55, 0.04, -3.45),
+    bounds: { minX: 21.55, maxX: 25.55, minZ: -6.3, maxZ: -2.6 },
+    cameraOffset: new THREE.Vector3(25.0, 3.3, -0.65)
+  },
+  gifthouse: {
+    id: "gifthouse",
+    center: new THREE.Vector3(28.5, 0.55, -4.6),
+    walkSpot: new THREE.Vector3(28.5, 0.04, -4.15),
+    bounds: { minX: 26.4, maxX: 30.6, minZ: -6.4, maxZ: -2.6 },
+    cameraOffset: new THREE.Vector3(29.6, 3.3, -0.65)
+  },
+  school: {
+    id: "school",
+    center: new THREE.Vector3(33.5, 0.55, -4.6),
+    walkSpot: new THREE.Vector3(33.5, 0.04, -3.3),
+    bounds: { minX: 31.4, maxX: 35.7, minZ: -6.4, maxZ: -2.6 },
+    cameraOffset: new THREE.Vector3(34.6, 3.3, -0.65)
   }
 };
 
@@ -452,8 +475,8 @@ export function buildWorld(): WorldRefs {
     { minX: 0.55, maxX: 1.95, minZ: -0.95, maxZ: 0.95 },  // Dining <-> Play (wide open)
     { minX: -5.85, maxX: -4.05, minZ: -3.15, maxZ: -1.75 }, // Bed <-> Wardrobe
     { minX: 4.05, maxX: 5.85, minZ: 1.75, maxZ: 3.15 },   // Dining <-> Garden
-    { minX: 5.55, maxX: 9.55, minZ: -4.3, maxZ: -0.6 },   // Shop (Obchod)
-    { minX: 5.85, maxX: 7.15, minZ: -0.85, maxZ: 0.85 }   // Garden <-> Shop (wide open archway)
+    { minX: 21.55, maxX: 25.55, minZ: -6.3, maxZ: -2.5 },  // Shop (Obchod) in the Town
+    { minX: 5.85, maxX: 7.15, minZ: -0.85, maxZ: 0.85 }   // Garden gate -> road to the Town
   ];
 
   const obstacles: ObstacleCollider[] = [
@@ -480,7 +503,9 @@ export function buildWorld(): WorldRefs {
     { kind: "box", minX: 0.25, maxX: 1.55, minZ: 1.5, maxZ: 2.35 },
     { kind: "box", minX: 6.25, maxX: 8.65, minZ: 2.65, maxZ: 4.65 },
     { kind: "box", minX: 7.4, maxX: 9.85, minZ: 0.35, maxZ: 2.3 },
-    // Shop furniture (roomy aisles all around the island shelf)
+  ];
+  // Shop furniture (roomy aisles all around the island shelf), shifted out to the Town
+  const shopObs: ObstacleCollider[] = [
     { kind: "box", minX: 5.6, maxX: 6.95, minZ: -4.95, maxZ: -4.17 },
     { kind: "box", minX: 7.05, maxX: 8.65, minZ: -4.95, maxZ: -4.3 },
     { kind: "box", minX: 6.52, maxX: 7.88, minZ: -3.02, maxZ: -2.48 },
@@ -489,8 +514,13 @@ export function buildWorld(): WorldRefs {
     { kind: "circle", x: 5.85, z: -3.55, r: 0.24 },
     { kind: "circle", x: 7.65, z: -2.0, r: 0.24 },
     { kind: "circle", x: 9.25, z: -1.25, r: 0.24 },
-    { kind: "circle", x: 8.4, z: -3.95, r: 0.24 }
+    { kind: "circle", x: 8.4, z: -3.95, r: 0.24 },
+    { kind: "box", minX: 4.95, maxX: 5.2, minZ: -5.0, maxZ: -0.5 } // new west wall
   ];
+  for (const o of shopObs) {
+    if (o.kind === "box") obstacles.push({ kind: "box", minX: o.minX + SHOP_OFFSET.x, maxX: o.maxX + SHOP_OFFSET.x, minZ: o.minZ + SHOP_OFFSET.z, maxZ: o.maxZ + SHOP_OFFSET.z });
+    else obstacles.push({ kind: "circle", x: o.x + SHOP_OFFSET.x, z: o.z + SHOP_OFFSET.z, r: o.r });
+  }
 
   // ========================================================
   // 1. ATMOSPHERIC 3D GRADIENT SKY DOME
@@ -588,7 +618,7 @@ export function buildWorld(): WorldRefs {
   makeFloor(2.45, -7.4, 4.9, 4.95, new THREE.MeshStandardMaterial({ map: playWood.map, bumpMap: playWood.bumpMap, bumpScale: 0.015, roughness: 0.6, color: 0xffe9d6 }), "kumbal");
   makeFloor(5.95, 2.45, 2.05, 4.9, new THREE.MeshStandardMaterial({ map: terraceWood.map, bumpMap: terraceWood.bumpMap, bumpScale: 0.02, roughness: 0.6 }), "garden");
   makeFloor(8.5, 2.45, 3.1, 4.9, new THREE.MeshStandardMaterial({ color: 0x7bc96f, roughness: 0.88 }), "garden");
-  makeFloor(7.55, -2.45, 5.0, 4.9, new THREE.MeshStandardMaterial({ map: playWood.map, bumpMap: playWood.bumpMap, bumpScale: 0.015, roughness: 0.6, color: 0xfff1e6 }), "shop");
+  makeFloor(7.55 + SHOP_OFFSET.x, -2.45 + SHOP_OFFSET.z, 5.0, 4.9, new THREE.MeshStandardMaterial({ map: playWood.map, bumpMap: playWood.bumpMap, bumpScale: 0.015, roughness: 0.6, color: 0xfff1e6 }), "shop");
 
   // ========================================================
   // 4. SCULPTED ROUNDED WALLS WITH SOFT AO & 360° CUTAWAY
@@ -683,9 +713,10 @@ export function buildWorld(): WorldRefs {
   makeCutawayWall(4.95, 2.05, 0.22, 2.45, -9.85, starWallMat, 1.0);
   makeCutawayWall(0.22, 1.95, 4.95, 0.0, -7.4, starWallMat, 0.85);
   makeCutawayWall(0.22, 1.95, 4.95, 4.92, -7.4, starWallMat, 0.85);
-  // Shop (Obchod) walls: back + east (garden side stays wide open)
-  makeCutawayWall(5.05, 1.95, 0.22, 7.55, -4.92, dotWallMat, 1.0);
-  makeCutawayWall(0.22, 1.95, 4.95, 10.0, -2.45, dotWallMat, 0.85);
+  // Shop (Obchod) walls in the Town: back + east + west (plaza side stays wide open)
+  makeCutawayWall(5.05, 1.95, 0.22, 7.55 + SHOP_OFFSET.x, -4.92 + SHOP_OFFSET.z, dotWallMat, 1.0);
+  makeCutawayWall(0.22, 1.95, 4.95, 10.0 + SHOP_OFFSET.x, -2.45 + SHOP_OFFSET.z, dotWallMat, 0.85);
+  makeCutawayWall(0.22, 1.95, 4.95, 5.08 + SHOP_OFFSET.x, -2.45 + SHOP_OFFSET.z, dotWallMat, 0.85);
 
   // Soft rounded corner posts at main outer corners so walls join seamlessly!
   const cornerPosts: [number, number, number][] = [
@@ -733,8 +764,20 @@ export function buildWorld(): WorldRefs {
   };
   buildKumbalAndKitchenTv(root);
   buildKitchenExtras(root);
-  buildShop(root);
+  const shopGroup = new THREE.Group();
+  shopGroup.position.copy(SHOP_OFFSET);
+  root.add(shopGroup);
+  buildShop(shopGroup);
+  // Garden gate in the back fence + clear arrow signpost pointing out to the Town
   buildShopArch(root, 6.5, 0.1);
+  const townArrow = buildArrowSignpost(["Do městečka", "To Town ➔"], 1, 0xf9a8d4);
+  townArrow.position.set(7.75, 0.04, -0.35);
+  townTag(townArrow, "town_gate");
+  root.add(townArrow);
+  const town = buildTown(root);
+  walkRects.push(...town.walkRects);
+  obstacles.push(...town.obstacles);
+  walkableFloors.push(...town.floors);
 
 
   const brassMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.22, metalness: 0.82 });
@@ -1761,7 +1804,7 @@ export function buildWorld(): WorldRefs {
     const pBack = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.58, 6, 10), fenceMat);
     pBack.position.set(px, 0.34, -2.35);
     pBack.castShadow = true;
-    pBack.visible = i < 1 || i > 4; // wide archway gap to the Shop
+    pBack.visible = i < 1 || i > 4; // wide garden gate out to the road & Town
     const pFront = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.58, 6, 10), fenceMat);
     pFront.position.set(px, 0.34, 2.35);
     pFront.castShadow = true;

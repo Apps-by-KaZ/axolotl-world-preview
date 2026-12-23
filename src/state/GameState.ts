@@ -9,7 +9,10 @@ export type RoomId =
   | "pool"
   | "kumbal"
   | "garden"
-  | "shop";
+  | "shop"
+  | "town"
+  | "gifthouse"
+  | "school";
 
 export type TimeOfDay = "day" | "night";
 export type CameraMode = "overview" | "room";

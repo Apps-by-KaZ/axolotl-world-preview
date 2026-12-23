@@ -1,4 +1,7 @@
-import { addToBasket, FRIEND_NAMES, SHOP_ITEM_NAMES, type FriendId, type ShopItemKind } from "../scene/KitchenShop";
+import { addToBasket, makeShopItem, FRIEND_NAMES, SHOP_ITEM_NAMES, type FriendId, type ShopItemKind } from "../scene/KitchenShop";
+import { makeToy, setGiftReady, TOY_KINDS, TOY_NAMES, type ToyKind } from "../scene/Town";
+import { townStore } from "../state/TownStore";
+import type * as THREE from "three";
 import { toggleTvChannel, pokeMirror } from "../scene/WorldBuilder";
 import { t } from "../i18n";
 import {
@@ -16,7 +19,7 @@ import type { AudioManager } from "../audio/AudioManager";
 import type { SceneController } from "../scene/SceneController";
 import type { FoodType } from "../scene/EffectsManager";
 import type { DoorId } from "../scene/WorldBuilder";
-const DOOR_FOR_ROOM: Partial<Record<RoomId, DoorId>> = { bathroom: "door_pool", pool: "door_pool", playroom: "door_spa", kumbal: "door_spa", bedroom: "door_wardrobe", wardrobe: "door_wardrobe", garden: "door_garden", shop: "door_garden" };
+const DOOR_FOR_ROOM: Partial<Record<RoomId, DoorId>> = { bathroom: "door_pool", pool: "door_pool", playroom: "door_spa", kumbal: "door_spa", bedroom: "door_wardrobe", wardrobe: "door_wardrobe", garden: "door_garden", shop: "door_garden", town: "door_garden", gifthouse: "door_garden", school: "door_garden" };
 import { renderIcon3D, renderPointingHandSvg, type Icon3DKey } from "./Icons3D";
 import { ColoringModal } from "./ColoringModal";
 import { RetroGameModal } from "./RetroGameModal";
@@ -25,7 +28,21 @@ type ModalKind = null | "wardrobe" | "school" | "photo" | "parentGate" | "parent
 type WardrobeTab = "color" | "casual" | "wedding" | "halloween" | "accessories";
 type ActiveMinigame = null | "bubbles" | "singing";
 
-const PREVIEW_ROOMS: Set<RoomId> = new Set(["wardrobe", "pool", "garden", "shop"]);
+const TOWN_ROOMS: Set<RoomId> = new Set(["town", "shop", "gifthouse", "school"]);
+const PREVIEW_ROOMS: Set<RoomId> = new Set(["wardrobe", "pool", "garden", "shop", "town", "gifthouse", "school"]);
+
+const SHOP_EMOJI: Record<string, string> = { apple: "🍎", banana: "🍌", juice: "🧃", milk: "🥛", chips: "🍿", pastry: "🧁", teddy: "🧸", ball: "⚽", smoothie: "🥤", icecream: "🍦" };
+function itemInfo(id: string, en: boolean): { emoji: string; name: string } {
+  const [type, kind] = id.split(":");
+  if (type === "toy") { const n = TOY_NAMES[kind as ToyKind]; return { emoji: n?.[2] ?? "🎁", name: n ? n[en ? 1 : 0] : kind }; }
+  const n = SHOP_ITEM_NAMES[kind as ShopItemKind]; return { emoji: SHOP_EMOJI[kind] ?? "🛍️", name: n ? n[en ? 1 : 0] : kind };
+}
+function itemMesh(id: string): THREE.Group {
+  const [type, kind] = id.split(":");
+  const g = type === "toy" ? makeToy(kind as ToyKind) : makeShopItem(kind as ShopItemKind);
+  g.scale.multiplyScalar(type === "toy" ? 1.15 : 1.7);
+  return g;
+}
 
 export class AppUI {
   private root: HTMLElement;
@@ -34,6 +51,8 @@ export class AppUI {
   private audio: AudioManager;
 
   private modal: ModalKind = null;
+  private bagOpen = false;
+  private basketPicked: ShopItemKind[] = [];
   private fridgeOpen = false;
 
   setFridgeOpen(open: boolean): void {
@@ -76,6 +95,8 @@ export class AppUI {
     window.addEventListener("touchcancel", this.onGlobalJoyTouchEnd, { passive: true });
 
     this.store.subscribe(() => this.render());
+    setGiftReady(townStore.giftReadyToday());
+    if (townStore.data.carried) this.scene.setCarried(itemMesh(townStore.data.carried));
     this.render();
   }
 
@@ -194,6 +215,83 @@ export class AppUI {
     }
   }
 
+  /** Hold a toy / goodie and optionally drop it into "Moje věci". */
+  private carry(id: string, addToBag: boolean): void {
+    if (addToBag) townStore.takeItem(id); else townStore.setCarried(id);
+    this.scene.setCarried(itemMesh(id));
+  }
+
+  private renderBag(s: GameStateData): string {
+    if (!this.bagOpen) return "";
+    const en = s.lang === "en";
+    const seen = new Set<string>();
+    const uniq = townStore.data.bag.slice().reverse().filter((id) => (seen.has(id) ? false : (seen.add(id), true)));
+    return `<div class="bag-panel">
+      <div class="bag-title">🎒 ${en ? "My things" : "Moje věci"}</div>
+      <div class="bag-grid">
+        ${uniq.length ? uniq.map((id) => { const i = itemInfo(id, en); return `<button class="bag-item ${townStore.data.carried === id ? "on" : ""}" data-action="bag_pick:${id}" title="${i.name}">${i.emoji}</button>`; }).join("") : `<span class="bag-empty">${en ? "Empty: take toys from the Shop or the Gift House!" : "Zatím prázdno: vezmi si hračky v Obchodě nebo v Dárkovně!"}</span>`}
+      </div>
+      <div class="bag-row">
+        <button class="bag-btn" data-action="bag_none">✋ ${en ? "Hands free" : "Nic nenosit"}</button>
+        <button class="bag-btn" data-action="bag_toggle">✅ ${en ? "Close" : "Zavřít"}</button>
+      </div>
+    </div>`;
+  }
+
+  /** Town & gift & school taps. Returns true when handled. */
+  private handleTownTag(tag: string): boolean {
+    const s = this.store.get();
+    const en = s.lang === "en";
+    if (tag === "town_gate" || tag === "town_welcome" || tag === "town_out") {
+      this.enterRoom("town");
+      this.showToast(en ? "Off we go to the Town! 🏘️" : "Jdeme do městečka! 🏘️", 2000);
+      return true;
+    }
+    if (tag === "town_home") { this.enterRoom("garden"); this.showToast(en ? "Going home! 🏠" : "Jdeme domů! 🏠", 2000); return true; }
+    if (tag === "town_go_shop") { this.enterRoom("shop"); this.showToast(t(s.lang).speech.shopWelcome); return true; }
+    if (tag === "town_go_gift") { this.enterRoom("gifthouse"); this.showToast(en ? "Welcome to the Gift House! 🎁" : "Vítej v Dárkovně! 🎁"); return true; }
+    if (tag === "town_go_school") { this.enterRoom("school"); this.showToast(en ? "Welcome to school! 🏫" : "Vítej ve škole! 🏫"); return true; }
+    if (tag === "gift_shelf") { this.audio.playPop(); this.showToast(en ? "A new toy waits in the gift box every day! 🎁" : "Každý den čeká v dárečku nová hračka! 🎁", 2400); return true; }
+    if (tag === "gift_box") {
+      if (!townStore.giftReadyToday()) {
+        this.audio.playPop();
+        this.showToast(en ? "You already unwrapped today's gift. Tomorrow a new one is waiting! 💝" : "Dnešní dáreček už máš rozbalený. Zítra tu bude nový! 💝", 2800);
+        return true;
+      }
+      const kind = TOY_KINDS[townStore.data.giftCount % TOY_KINDS.length];
+      townStore.markGiftOpened();
+      this.audio.playPop();
+      this.scene.performGiftUnwrap(kind, () => {
+        this.audio.playMelody([659.25, 783.99, 1046.5, 1318.5], 0.1, "sine", 0.12);
+        this.carry("toy:" + kind, true);
+        this.store.addReward(5, 2, { happiness: 10 });
+        const nm = TOY_NAMES[kind][en ? 1 : 0];
+        this.showToast(en ? `Surprise! A ${nm}! It's yours to carry 🎁✨` : `Překvapení! ${nm[0].toUpperCase() + nm.slice(1)}! Nosíš si ho s sebou 🎁✨`, 3200);
+      });
+      return true;
+    }
+    if (tag === "school_class") {
+      this.audio.playPop();
+      this.modal = "school";
+      this.render();
+      return true;
+    }
+    if (tag === "shop_take") {
+      const pool: ShopItemKind[] = ["teddy", "ball", "icecream", "pastry", "apple", "juice"];
+      const kind = pool[Math.floor(Math.random() * pool.length)];
+      this.audio.playPop();
+      this.scene.performShopPick();
+      this.carry("shop:" + kind, true);
+      const nm = SHOP_ITEM_NAMES[kind][en ? 1 : 0];
+      this.showToast(en ? `You take ${nm} along! 🎒` : `Bereš si s sebou: ${nm}! 🎒`, 2200);
+      return true;
+    }
+    if (tag === "bag_toggle") { this.audio.playPop(); this.bagOpen = !this.bagOpen; this.render(); return true; }
+    if (tag === "bag_none") { townStore.setCarried(null); this.scene.setCarried(null); this.render(); return true; }
+    if (tag.startsWith("bag_pick:")) { this.audio.playPop(); this.carry(tag.slice(9), false); this.render(); return true; }
+    return false;
+  }
+
   toggleDoor(id: DoorId): void {
     const open = this.scene.toggleDoor(id);
     this.audio.playDoorLatch(!open);
@@ -211,7 +309,7 @@ export class AppUI {
     const s = this.store.get();
     const tr = t(s.lang);
     if (PREVIEW_ROOMS.has(room) && !s.previewUnlockDoors) {
-      const doorMap: Record<string, DoorId> = { wardrobe: "door_wardrobe", pool: "door_pool", garden: "door_garden", shop: "door_garden" };
+      const doorMap: Record<string, DoorId> = { wardrobe: "door_wardrobe", pool: "door_pool", garden: "door_garden", shop: "door_garden", town: "door_garden", gifthouse: "door_garden", school: "door_garden" };
       const d = doorMap[room];
       if (d) {
         this.scene.triggerDoorKnock(d);
@@ -275,11 +373,7 @@ export class AppUI {
       this.showToast(s.lang === "en" ? "We can see each other in the mirror! 💖✨" : "Vidíme se spolu v zrcadle! 💖✨");
       return;
     }
-    if (tag === "shop_arch") {
-      this.enterRoom("shop");
-      this.showToast(tr.speech.shopWelcome);
-      return;
-    }
+    if (this.handleTownTag(tag)) return;
     if (tag === "fridge") {
       this.audio.playPop();
       if (this.fridgeOpen) this.scene.closeFridge();
@@ -329,6 +423,8 @@ export class AppUI {
       const pool = pools[tag];
       const kind = (pool ? pool[Math.floor(Math.random() * pool.length)] : tag.slice(10)) as ShopItemKind;
       const n = addToBasket(kind);
+      this.basketPicked.push(kind);
+      this.carry("shop:" + kind, false);
       this.audio.playPop();
       this.scene.performShopPick();
       const nm = SHOP_ITEM_NAMES[kind]?.[s.lang === "en" ? 1 : 0] ?? kind;
@@ -339,9 +435,12 @@ export class AppUI {
       this.audio.playPop();
       this.scene.performCheckout((n) => {
         this.audio.playBeep(n);
+        for (const k of this.basketPicked) townStore.takeItem("shop:" + k);
+        if (this.basketPicked.length) this.carry("shop:" + this.basketPicked[this.basketPicked.length - 1], false);
+        this.basketPicked = [];
         this.store.addReward(3 + n, 1, { happiness: 8 });
         this.showToast(n > 0
-          ? (s.lang === "en" ? `Beep beep! ${n}× scanned, it's all free! ✨🛒` : `Píp píp! ${n}× napípáno, všechno je zdarma! ✨🛒`)
+          ? (s.lang === "en" ? `Beep beep! ${n}× scanned, it's all free and in your bag! 🎒✨` : `Píp píp! ${n}× napípáno, zdarma a máš to v batůžku Moje věci! 🎒✨`)
           : (s.lang === "en" ? "Beep! The basket is empty, grab some goodies from the shelves! 🧺" : "Píp! Košík je prázdný, natrhej si dobrůtky z regálů! 🧺"), 2800);
       });
       return;
@@ -449,7 +548,7 @@ export class AppUI {
       this.toggleDoor(action.slice(11) as DoorId);
       return;
     }
-    if (action.startsWith("kumbal_") || action.startsWith("shop_") || ["kitchen_tv", "fridge", "stove", "chair_north"].includes(action)) {
+    if (action.startsWith("kumbal_") || action.startsWith("shop_") || action.startsWith("town_") || action.startsWith("gift_") || action.startsWith("school_") || action.startsWith("bag_") || ["kitchen_tv", "fridge", "stove", "chair_north"].includes(action)) {
       this.handleObjectInteract(action);
       return;
     }
@@ -616,7 +715,23 @@ export class AppUI {
       shop: [
         { key: "shop_grab", icon: "pastry", label: s.lang === "en" ? "To basket" : "Do košíku" },
         { key: "shop_cooler", icon: "fridge", label: s.lang === "en" ? "Cooler" : "Vitrínka" },
-        { key: "shop_checkout", icon: "shop", label: s.lang === "en" ? "Checkout" : "Pokladna" }
+        { key: "shop_checkout", icon: "shop", label: s.lang === "en" ? "Checkout" : "Pokladna" },
+        { key: "shop_take", icon: "plushie", label: s.lang === "en" ? "Take along" : "Vzít s sebou" },
+        { key: "town_out", icon: "garden", label: s.lang === "en" ? "Outside" : "Ven" }
+      ],
+      town: [
+        { key: "town_go_shop", icon: "shop", label: s.lang === "en" ? "Shop" : "Obchod" },
+        { key: "town_go_gift", icon: "plushie", label: s.lang === "en" ? "Gift House" : "Dárkovna" },
+        { key: "town_go_school", icon: "school", label: s.lang === "en" ? "School" : "Škola" },
+        { key: "town_home", icon: "garden", label: s.lang === "en" ? "Home ➔" : "Domů ➔" }
+      ],
+      gifthouse: [
+        { key: "gift_box", icon: "plushie", label: s.lang === "en" ? "Unwrap gift" : "Rozbalit dárek" },
+        { key: "town_out", icon: "garden", label: s.lang === "en" ? "Outside" : "Ven" }
+      ],
+      school: [
+        { key: "school_class", icon: "school", label: s.lang === "en" ? "Lesson" : "Do lavice" },
+        { key: "town_out", icon: "garden", label: s.lang === "en" ? "Outside" : "Ven" }
       ],
       bedroom: [
         { key: "night", icon: "night", label: tr.actions.night },
@@ -641,7 +756,8 @@ export class AppUI {
       ],
       garden: [
         { key: "sandbox", icon: "sandbox", label: tr.actions.sandbox },
-        { key: "slide", icon: "slide", label: tr.actions.slide }
+        { key: "slide", icon: "slide", label: tr.actions.slide },
+        { key: "town_gate", icon: "shop", label: s.lang === "en" ? "To Town ➔" : "Do městečka ➔" }
       ]
     };
 
@@ -917,7 +1033,7 @@ export class AppUI {
       { id: "pool", icon: "pool", label: tr.rooms.pool, isPreview: true },
       { id: "kumbal", icon: "kumbal", label: tr.rooms.kumbal, isPreview: true },
       { id: "garden", icon: "garden", label: tr.rooms.garden, isPreview: true },
-      { id: "shop", icon: "shop", label: tr.rooms.shop, isPreview: true }
+      { id: "town", icon: "shop", label: s.lang === "en" ? "Town" : "Městečko", isPreview: true }
     ];
 
     this.root.innerHTML = `
@@ -942,6 +1058,7 @@ export class AppUI {
           <button class="pill-btn" data-recenter-cam title="${tr.camera.recenter}">🎯</button>
           <button class="pill-btn" data-replay-tour title="${tr.hud.replayTour}">🎬</button>
           <button class="pill-btn" data-take-photo title="${tr.hud.photo}">📸</button>
+          <button class="pill-btn bag-pill ${this.bagOpen ? "map-active" : ""}" data-action="bag_toggle" title="${s.lang === "en" ? "My things" : "Moje věci"}">🎒 <strong>${townStore.data.bag.length}</strong></button>
           <button class="pill-btn" data-toggle-mute>${s.muted ? "🔇" : "🔊"}</button>
           <button class="pill-btn lang-btn" data-toggle-lang>${s.lang === "cz" ? "CZ" : "EN"}</button>
           <button class="pill-btn" data-open-parents title="${tr.hud.parents}">🛡️</button>
@@ -949,6 +1066,7 @@ export class AppUI {
       </div>
 
       ${this.toastText ? `<div class="toast-banner">${this.toastText}</div>` : ""}
+      ${this.renderBag(s)}
       ${this.renderTourOverlay(s)}
       ${this.renderHintOverlay()}
       ${this.renderMapLabels(s, isTour)}
@@ -970,10 +1088,6 @@ export class AppUI {
           `
             )
             .join("")}
-          <button class="nav-btn special" data-open-modal="school">
-            <span class="nav-icon-wrap">${renderIcon3D("school", 36)}</span>
-            <span class="nav-label">${tr.nav.school}</span>
-          </button>
         </div>
       </div>
 
@@ -1226,7 +1340,7 @@ export class AppUI {
   }
 
   private renderDoorButton(s: GameStateData): string {
-    const d = DOOR_FOR_ROOM[s.activeRoom];
+    const d = TOWN_ROOMS.has(s.activeRoom) ? undefined : DOOR_FOR_ROOM[s.activeRoom];
     if (!d) return "";
     const open = this.scene.isDoorOpen(d);
     const en = s.lang === "en";
@@ -1261,7 +1375,10 @@ export class AppUI {
       pool: tr.rooms.pool,
       kumbal: tr.rooms.kumbal,
       garden: tr.rooms.garden,
-      shop: tr.rooms.shop
+      shop: tr.rooms.shop,
+      town: s.lang === "en" ? "Town" : "Městečko",
+      gifthouse: s.lang === "en" ? "Gift House" : "Dárkovna",
+      school: s.lang === "en" ? "School" : "Škola"
     };
     const pts = this.scene.getProjectedMapRoomPositions();
     return `
