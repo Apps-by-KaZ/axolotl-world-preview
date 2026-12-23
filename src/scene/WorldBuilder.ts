@@ -56,10 +56,10 @@ export const ROOM_META: Record<RoomId, RoomMeta> = {
   },
   dining: {
     id: "dining",
-    center: new THREE.Vector3(2.5, 0.55, 2.75),
-    walkSpot: new THREE.Vector3(2.55, 0.04, 3.25),
+    center: new THREE.Vector3(2.25, 0.55, 2.65),
+    walkSpot: new THREE.Vector3(1.85, 0.04, 2.95),
     bounds: { minX: 0.6, maxX: 4.3, minZ: 0.6, maxZ: 4.3 },
-    cameraOffset: new THREE.Vector3(4.1, 3.25, 6.45)
+    cameraOffset: new THREE.Vector3(4.35, 3.6, 7.25)
   },
   bedroom: {
     id: "bedroom",
@@ -456,8 +456,8 @@ export function buildWorld(): WorldRefs {
     { kind: "box", minX: 0.6, maxX: 2.35, minZ: -9.4, maxZ: -8.15 },
     { kind: "box", minX: 2.6, maxX: 4.3, minZ: -9.4, maxZ: -8.15 },
     { kind: "box", minX: 3.75, maxX: 4.9, minZ: -7.7, maxZ: -6.1 },
-    { kind: "box", minX: 1.6, maxX: 3.6, minZ: 3.85, maxZ: 4.9 },
-    { kind: "box", minX: 2.15, maxX: 3.05, minZ: 0.35, maxZ: 1.0 },
+    { kind: "box", minX: 1.65, maxX: 3.55, minZ: 3.3, maxZ: 4.25 },
+    { kind: "box", minX: 0.25, maxX: 1.55, minZ: 1.5, maxZ: 2.35 },
     { kind: "box", minX: 6.25, maxX: 8.65, minZ: 2.65, maxZ: 4.65 },
     { kind: "box", minX: 7.4, maxX: 9.85, minZ: 0.35, maxZ: 2.3 }
   ];
@@ -2534,33 +2534,103 @@ function buildKumbalAndKitchenTv(root: THREE.Group): void {
   tagAll(mirror, "bath_mirror");
   root.add(mirror);
 
-  // ---- Kitchen cozy sofa (gauc) ----
+  // ---- Kitchen cozy sculpted pastel sofa (gauc) in clearly visible open space ----
   const sofa = new THREE.Group();
-  sofa.add(rbox(1.9, 0.36, 0.85, 0xf9a8d4, 2.6, 0.26, 4.4, 0.12));
-  sofa.add(rbox(1.9, 0.6, 0.25, 0xf472b6, 2.6, 0.62, 4.75, 0.1));
-  sofa.add(rbox(0.25, 0.5, 0.85, 0xf472b6, 1.72, 0.45, 4.4, 0.1));
-  sofa.add(rbox(0.25, 0.5, 0.85, 0xf472b6, 3.48, 0.45, 4.4, 0.1));
-  sofa.add(rbox(0.38, 0.3, 0.12, 0x99f6e4, 2.1, 0.58, 4.55, 0.06));
-  sofa.add(rbox(0.38, 0.3, 0.12, 0xfde68a, 3.1, 0.58, 4.55, 0.06));
+  sofa.position.set(2.6, 0, 3.78);
+  sofa.rotation.y = Math.PI + 0.25;
+  // Little wooden feet
+  for (const [fx, fz] of [[-0.78, -0.3], [0.78, -0.3], [-0.78, 0.3], [0.78, 0.3]]) {
+    const foot = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.055, 0.04, 0.12, 10),
+      new THREE.MeshStandardMaterial({ color: 0xd9a066, roughness: 0.5 })
+    );
+    foot.position.set(fx, 0.06, fz);
+    sofa.add(foot);
+  }
+  // Base frame + two plump seat cushions
+  sofa.add(rbox(1.86, 0.24, 0.86, 0xf472b6, 0, 0.22, 0, 0.09));
+  sofa.add(rbox(0.78, 0.18, 0.72, 0xfbcfe8, -0.41, 0.39, 0.05, 0.08));
+  sofa.add(rbox(0.78, 0.18, 0.72, 0xfbcfe8, 0.41, 0.39, 0.05, 0.08));
+  // Cozy rounded backrest
+  sofa.add(rbox(1.86, 0.54, 0.26, 0xf472b6, 0, 0.58, -0.33, 0.11));
+  // Sculpted rounded armrests
+  sofa.add(rbox(0.26, 0.48, 0.86, 0xf472b6, -0.84, 0.46, 0, 0.1));
+  sofa.add(rbox(0.26, 0.48, 0.86, 0xf472b6, 0.84, 0.46, 0, 0.1));
+  // Cheerful pastel throw pillows (mint & sunny yellow)
+  const pillow1 = rbox(0.38, 0.32, 0.14, 0x99f6e4, -0.48, 0.64, -0.14, 0.06);
+  pillow1.rotation.z = 0.12;
+  sofa.add(pillow1);
+  const pillow2 = rbox(0.38, 0.32, 0.14, 0xfde68a, 0.48, 0.64, -0.14, 0.06);
+  pillow2.rotation.z = -0.12;
+  sofa.add(pillow2);
   sofa.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   root.add(sofa);
 
-  // ---- Little pastel TV on a stand ----
+  // ---- Medium-sized cute pastel TV on a pastel TV cabinet against the EMPTY left wall ----
   tvCanvas = document.createElement("canvas");
-  tvCanvas.width = 256; tvCanvas.height = 192;
+  tvCanvas.width = 384; tvCanvas.height = 256;
   tvTexture = new THREE.CanvasTexture(tvCanvas);
   tvTexture.colorSpace = THREE.SRGBColorSpace;
   drawTv();
+
   const tv = new THREE.Group();
-  tv.add(rbox(0.8, 0.5, 0.5, 0xc4b5fd, 2.6, 0.25, 0.68, 0.06));
-  tv.add(rbox(0.74, 0.56, 0.36, 0x7dd3fc, 2.6, 0.8, 0.68, 0.08));
-  const tvScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.44), new THREE.MeshBasicMaterial({ map: tvTexture }));
-  tvScreen.position.set(2.6, 0.8, 0.865);
+  tv.position.set(0.95, 0, 1.92);
+  tv.rotation.y = 0.28;
+  // Pastel TV cabinet stand with little wooden feet & cute drawer knobs
+  for (const [fx, fz] of [[-0.56, -0.2], [0.56, -0.2], [-0.56, 0.2], [0.56, 0.2]]) {
+    const leg = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.04, 0.032, 0.12, 8),
+      new THREE.MeshStandardMaterial({ color: 0xd9a066, roughness: 0.5 })
+    );
+    leg.position.set(fx, 0.06, fz);
+    tv.add(leg);
+  }
+  tv.add(rbox(1.34, 0.42, 0.54, 0xc4b5fd, 0, 0.31, 0, 0.07));
+  tv.add(rbox(0.56, 0.28, 0.04, 0xddd6fe, -0.32, 0.31, 0.26, 0.02));
+  tv.add(rbox(0.56, 0.28, 0.04, 0xddd6fe, 0.32, 0.31, 0.26, 0.02));
+  for (const kx of [-0.32, 0.32]) {
+    const knob = new THREE.Mesh(
+      new THREE.SphereGeometry(0.035, 10, 10),
+      new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.35 })
+    );
+    knob.position.set(kx, 0.31, 0.295);
+    tv.add(knob);
+  }
+  // Medium-sized rounded pastel TV body (~1.65x bigger than before!)
+  tv.add(rbox(1.24, 0.88, 0.42, 0x7dd3fc, 0, 0.96, 0, 0.1));
+  // Dark screen bezel + crisp TV screen
+  tv.add(rbox(1.02, 0.72, 0.03, 0x334155, -0.06, 0.96, 0.205, 0.03));
+  const tvScreen = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.96, 0.66),
+    new THREE.MeshBasicMaterial({ map: tvTexture })
+  );
+  tvScreen.position.set(-0.06, 0.96, 0.225);
   tv.add(tvScreen);
+  // Cute pastel channel dials on right bezel
+  for (const [dy, col] of [[1.14, 0xf472b6], [0.96, 0xfde047], [0.78, 0x4ade80]]) {
+    const dial = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.045, 0.045, 0.04, 12),
+      new THREE.MeshStandardMaterial({ color: col, roughness: 0.35 })
+    );
+    dial.rotation.x = Math.PI / 2;
+    dial.position.set(0.52, dy, 0.21);
+    tv.add(dial);
+  }
+  // Golden rabbit-ear antennas with cute pink tips
   for (const sx of [-1, 1]) {
-    const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.32, 6), new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.6, roughness: 0.3 }));
-    ant.position.set(2.6 + sx * 0.1, 1.2, 0.68); ant.rotation.z = -sx * 0.45;
+    const ant = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.015, 0.015, 0.4, 8),
+      new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.5, roughness: 0.3 })
+    );
+    ant.position.set(sx * 0.15, 1.54, 0);
+    ant.rotation.z = -sx * 0.42;
     tv.add(ant);
+    const tip = new THREE.Mesh(
+      new THREE.SphereGeometry(0.038, 10, 10),
+      new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.35 })
+    );
+    tip.position.set(sx * 0.23, 1.71, 0);
+    tv.add(tip);
   }
   tagAll(tv, "kitchen_tv");
   root.add(tv);

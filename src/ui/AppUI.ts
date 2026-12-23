@@ -16,6 +16,8 @@ import type { SceneController } from "../scene/SceneController";
 import type { FoodType } from "../scene/EffectsManager";
 import type { DoorId } from "../scene/WorldBuilder";
 import { renderIcon3D, renderPointingHandSvg, type Icon3DKey } from "./Icons3D";
+import { ColoringModal } from "./ColoringModal";
+import { RetroGameModal } from "./RetroGameModal";
 
 type ModalKind = null | "wardrobe" | "school" | "photo" | "parentGate" | "parentSettings";
 type WardrobeTab = "color" | "casual" | "wedding" | "halloween" | "accessories";
@@ -30,6 +32,8 @@ export class AppUI {
   private audio: AudioManager;
 
   private modal: ModalKind = null;
+  private coloringModal = new ColoringModal();
+  private retroGameModal = new RetroGameModal();
   private wardrobeTab: WardrobeTab = "casual";
   private minigame: ActiveMinigame = null;
   private bubbleScore = 0;
@@ -218,14 +222,35 @@ export class AppUI {
 
     if (tag === "kumbal_paper") {
       this.audio.playPop();
-      this.store.addReward(3, 1, { happiness: 5 });
-      this.showToast(s.lang === "en" ? "Crayons & paper! I'm drawing a heart for you! 🖍️💖" : "Pastelky a papíry! Kreslím ti srdíčko! 🖍️💖");
+      this.coloringModal.open({
+        lang: s.lang,
+        audio: this.audio,
+        onClose: (drewSomething) => {
+          if (drewSomething) {
+            this.audio.playMelody([523.25, 659.25, 783.99], 0.09, "sine", 0.11);
+            this.store.addReward(5, 2, { happiness: 8 });
+            this.showToast(s.lang === "en" ? "Beautiful coloring page! 🎨💖" : "Krásná omalovánka! 🎨💖");
+          }
+        }
+      });
       return;
     }
     if (tag === "kumbal_pc") {
       this.audio.playPop();
-      this.store.addReward(3, 1, { happiness: 5 });
-      this.showToast(s.lang === "en" ? "Beep boop! The old computer shows bubbles! 💻🫧" : "Píp píp! Na starém počítači plavou bublinky! 💻🫧");
+      this.retroGameModal.open({
+        lang: s.lang,
+        audio: this.audio,
+        onClose: (coinsCollected) => {
+          const rewardCoins = Math.max(3, coinsCollected);
+          this.audio.playMelody([587.33, 783.99, 1046.5], 0.08, "sine", 0.11);
+          this.store.addReward(rewardCoins, 2, { happiness: 8 });
+          this.showToast(
+            s.lang === "en"
+              ? `Awesome run! You collected ${coinsCollected} coins! 🪙🕹️`
+              : `Super hra! Nasbírala jsi ${coinsCollected} mincí! 🪙🕹️`
+          );
+        }
+      });
       return;
     }
     if (tag === "bath_mirror") {
