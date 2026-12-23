@@ -20,6 +20,7 @@ export interface SceneCallbacks {
   onObjectInteract: (obj: string) => void;
   onStepSound: () => void;
   onTourStep: (stepIndex: number | null) => void;
+  onRoomChanged?: (room: RoomId) => void;
 }
 
 interface TourStop {
@@ -45,8 +46,24 @@ interface SlideAnim {
   onDone?: () => void;
 }
 
-const OVERVIEW_CAM = new THREE.Vector3(0.4, 15.2, 15.6);
-const OVERVIEW_TARGET = new THREE.Vector3(0.0, 0.45, -1.1);
+// Exact deterministic fixed Bird's-Eye Map pose (shows all 7 rooms + lush garden!)
+export const MAP_CAM_POS = new THREE.Vector3(0.8, 16.5, 14.5);
+export const MAP_CAM_TARGET = new THREE.Vector3(0.6, 0.35, -1.0);
+const DEFAULT_WALK_OFFSET = new THREE.Vector3(2.05, 3.15, 3.45);
+const OVERVIEW_CAM = MAP_CAM_POS;
+const OVERVIEW_TARGET = MAP_CAM_TARGET;
+
+interface CameraTransition {
+  startTimeMs: number;
+  durationMs: number;
+  fromPos: THREE.Vector3;
+  fromTarget: THREE.Vector3;
+  toPos: THREE.Vector3;
+  toTarget: THREE.Vector3;
+  toMode: CameraMode;
+  dynamicAxoFollow: boolean;
+  returnOffset: THREE.Vector3 | null;
+}
 
 const TOUR_STOPS: TourStop[] = [
   { camPos: OVERVIEW_CAM.clone(), target: OVERVIEW_TARGET.clone(), duration: 2.8 },
@@ -92,8 +109,9 @@ function detectRoomAt(pos: THREE.Vector3): RoomId {
   return "playroom";
 }
 
-function buildRoomPath(from: RoomId, to: RoomId): THREE.Vector3[] {
-  if (from === to) return [ROOM_META[to].walkSpot.clone()];
+function buildRoomPath(from: RoomId, to: RoomId, finalSpot?: THREE.Vector3): THREE.Vector3[] {
+  const dest = (finalSpot ?? ROOM_META[to].walkSpot).clone();
+  if (from === to) return [dest];
   const queue: { room: RoomId; pts: THREE.Vector3[] }[] = [{ room: from, pts: [] }];
   const visited = new Set<RoomId>([from]);
   while (queue.length > 0) {
@@ -101,15 +119,17 @@ function buildRoomPath(from: RoomId, to: RoomId): THREE.Vector3[] {
     for (const edge of ROOM_EDGES[cur.room]) {
       if (visited.has(edge.to)) continue;
       visited.add(edge.to);
-      const nextPts = [...cur.pts, ROOM_META[cur.room].walkSpot.clone(), edge.via.clone()];
+      const nextPts = [...cur.pts, edge.via.clone()];
       if (edge.to === to) {
-        nextPts.push(ROOM_META[to].walkSpot.clone());
+        nextPts.push(dest);
         return nextPts;
       }
+      // Pass through intermediate room walkSpot only when crossing 2+ rooms
+      nextPts.push(ROOM_META[edge.to].walkSpot.clone());
       queue.push({ room: edge.to, pts: nextPts });
     }
   }
-  return [ROOM_META[to].walkSpot.clone()];
+  return [dest];
 }
 
 /** 2D segment-to-segment intersection check for accurate 360° wall cutaway! */
@@ -147,7 +167,16 @@ export class SceneController {
   private rafId = 0;
 
   // Camera state
-  private cameraMode: CameraMode = "overview";
+  private cameraMode: CameraMode = "room";
+  private savedWalkOffset = DEFAULT_WALK_OFFSET.clone();
+  private camTransition: CameraTransition | null = null;
+  private lastDetectedRoom: RoomId = "bathroom";
+  private joyVec = new THREE.Vector2(0, 0);
+  private keysPressed = new Set<string>();
+  private mapPinGroup = new THREE.Group();
+  private targetRingGroup = new THREE.Group();
+  private pathDotsGroup = new THREE.Group();
+  private pathDotMeshes: THREE.Mesh[] = [];
   private desiredCamPos = OVERVIEW_CAM.clone();
   private desiredTarget = OVERVIEW_TARGET.clone();
   private camLerpActive = false;
@@ -229,9 +258,19 @@ export class SceneController {
     this.controls.rotateSpeed = 0.72;
     this.controls.zoomSpeed = 0.85;
     this.controls.target.copy(this.desiredTarget);
-    this.applyControlLimits("overview");
+    const initTarget = new THREE.Vector3(this.axoPos.x, 0.65, this.axoPos.z);
+    this.desiredTarget.copy(initTarget);
+    this.desiredCamPos.copy(initTarget).add(this.savedWalkOffset);
+    this.camera.position.copy(this.desiredCamPos);
+    this.controls.target.copy(this.desiredTarget);
+    this.applyControlLimits("room");
     this.controls.addEventListener("start", () => {
       this.camLerpActive = false;
+    });
+    this.controls.addEventListener("change", () => {
+      if (this.cameraMode === "room" && !this.camTransition && !this.tourActive) {
+        this.savedWalkOffset.copy(this.camera.position).sub(this.controls.target);
+      }
     });
 
     // Cozy Warm Pastel Lighting Rig (never washed-out white!)
@@ -274,7 +313,23 @@ export class SceneController {
     this.effects = new EffectsManager();
     this.scene.add(this.effects.group);
 
+    this.buildNavigationOverlays();
+
     window.addEventListener("resize", this.onResize);
+    window.addEventListener("keydown", this.onKeyDown);
+    window.addEventListener("keyup", this.onKeyUp);
+    window.addEventListener("blur", this.onWindowBlur);
+
+    // Read-only debug telemetry for automated Playwright verification
+    (window as unknown as Record<string, unknown>).__AXO_DEBUG__ = () => ({
+      axoPos: { x: +this.axoPos.x.toFixed(4), y: +this.axoPos.y.toFixed(4), z: +this.axoPos.z.toFixed(4) },
+      activeRoom: detectRoomAt(this.axoPos),
+      cameraMode: this.cameraMode,
+      camPos: { x: +this.camera.position.x.toFixed(4), y: +this.camera.position.y.toFixed(4), z: +this.camera.position.z.toFixed(4) },
+      camTarget: { x: +this.controls.target.x.toFixed(4), y: +this.controls.target.y.toFixed(4), z: +this.controls.target.z.toFixed(4) },
+      isTransitioning: Boolean(this.camTransition),
+      walkQueueLen: this.walkQueue.length
+    });
     canvas.addEventListener("pointerdown", this.onPointerDown);
     canvas.addEventListener("pointerup", this.onPointerUp);
 
@@ -284,17 +339,101 @@ export class SceneController {
   private applyControlLimits(mode: CameraMode): void {
     this.cameraMode = mode;
     if (mode === "overview") {
+      this.controls.enabled = false;
       this.controls.minDistance = 10.0;
-      this.controls.maxDistance = 24.5;
-      this.controls.minPolarAngle = 0.42;
+      this.controls.maxDistance = 25.0;
+      this.controls.minPolarAngle = 0.38;
       this.controls.maxPolarAngle = 0.94;
     } else {
-      // Intimate inside-room 360° orbit!
-      this.controls.minDistance = 2.6;
-      this.controls.maxDistance = 6.2;
-      this.controls.minPolarAngle = 0.22;
-      this.controls.maxPolarAngle = 1.06;
+      this.controls.enabled = !this.tourActive;
+      this.controls.minDistance = 2.8;
+      this.controls.maxDistance = 6.8;
+      this.controls.minPolarAngle = 0.24;
+      this.controls.maxPolarAngle = 1.08;
     }
+  }
+
+  private buildNavigationOverlays(): void {
+    // 1. Pulsing 3D Location Pin floating above axolotl in Mapa mode (skipOutlinePass = true!)
+    const pinMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e, depthTest: false });
+    const pinGlowMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.92, depthTest: false });
+    const pinHead = new THREE.Mesh(new THREE.SphereGeometry(0.38, 20, 16), pinMat);
+    pinHead.position.y = 0.52;
+    pinHead.renderOrder = 20;
+    pinHead.userData.skipOutlinePass = true;
+    const pinTip = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.55, 16), pinMat);
+    pinTip.rotation.x = Math.PI;
+    pinTip.position.y = 0.14;
+    pinTip.renderOrder = 20;
+    pinTip.userData.skipOutlinePass = true;
+    const pinCenter = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 12), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false }));
+    pinCenter.position.set(0, 0.52, 0.26);
+    pinCenter.renderOrder = 21;
+    pinCenter.userData.skipOutlinePass = true;
+    const pinHalo = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.78, 32), pinGlowMat);
+    pinHalo.rotation.x = -Math.PI / 2;
+    pinHalo.position.y = -1.65;
+    pinHalo.renderOrder = 19;
+    pinHalo.userData.skipOutlinePass = true;
+    this.mapPinGroup.add(pinHead, pinTip, pinCenter, pinHalo);
+    this.mapPinGroup.visible = false;
+    this.scene.add(this.mapPinGroup);
+
+    // 2. Pulsing Floor Target Ring (visible when walking to a tapped spot or room!)
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xf472b6, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false });
+    const innerRingMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
+    const outerRing = new THREE.Mesh(new THREE.RingGeometry(0.30, 0.44, 32), ringMat);
+    outerRing.rotation.x = -Math.PI / 2;
+    outerRing.userData.skipOutlinePass = true;
+    const innerRing = new THREE.Mesh(new THREE.CircleGeometry(0.14, 24), innerRingMat);
+    innerRing.rotation.x = -Math.PI / 2;
+    innerRing.position.y = 0.005;
+    innerRing.userData.skipOutlinePass = true;
+    this.targetRingGroup.add(outerRing, innerRing);
+    this.targetRingGroup.visible = false;
+    this.scene.add(this.targetRingGroup);
+
+    // 3. Soft Glowing Dotted Route Trail for Mapa mode
+    const dotGeo = new THREE.SphereGeometry(0.14, 12, 10);
+    const dotMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.95, depthTest: false });
+    for (let i = 0; i < 36; i++) {
+      const dot = new THREE.Mesh(dotGeo, dotMat);
+      dot.visible = false;
+      dot.renderOrder = 18;
+      dot.userData.skipOutlinePass = true;
+      this.pathDotMeshes.push(dot);
+      this.pathDotsGroup.add(dot);
+    }
+    this.scene.add(this.pathDotsGroup);
+  }
+
+  setJoystickVector(nx: number, nz: number): void {
+    this.joyVec.set(nx, nz);
+    if (Math.hypot(nx, nz) > 0.08) {
+      this.walkQueue = [];
+      this.onWalkComplete = null;
+    }
+  }
+
+  getProjectedMapRoomPositions(): { id: RoomId; x: number; y: number; visible: boolean }[] {
+    const rooms: RoomId[] = ["bathroom", "dining", "bedroom", "playroom", "wardrobe", "pool", "garden"];
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    this.camera.updateMatrixWorld();
+    return rooms.map((id) => {
+      const p = ROOM_META[id].center.clone();
+      p.y = 1.95;
+      p.project(this.camera);
+      const rawX = (p.x * 0.5 + 0.5) * w;
+      const rawY = (-p.y * 0.5 + 0.5) * h;
+      const visible = p.z >= -1 && p.z < 1;
+      return {
+        id,
+        x: Math.max(54, Math.min(w - 54, rawX)),
+        y: Math.max(76, Math.min(h - 102, rawY)),
+        visible
+      };
+    });
   }
 
   syncState(state: GameStateData): void {
@@ -330,55 +469,97 @@ export class SceneController {
     this.focusRoom(returnRoom, mode, false);
   }
 
-  recenterCamera(room: RoomId, mode: CameraMode): void {
-    this.focusRoom(room, mode, false);
+  recenterCamera(_room: RoomId, mode: CameraMode): void {
+    if (mode === "overview") {
+      this.startCameraTransition("overview", false);
+      return;
+    }
+    this.savedWalkOffset.copy(DEFAULT_WALK_OFFSET);
+    this.startCameraTransition("room", false);
+  }
+
+  /**
+   * Exact deterministic camera transition between Walk mode and fixed Bird's-Eye Mapa pose:
+   * - Opening Mapa: snapshots exact current walk offset, eases over 0.72s to fixed MAP_CAM_POS/TARGET, and stops strictly!
+   * - Closing Mapa: eases over 0.72s straight back to exact savedWalkOffset anchored on axolotl's current position, and stops strictly!
+   */
+  private startCameraTransition(toMode: CameraMode, instant: boolean): void {
+    this.camLerpActive = false;
+    if (toMode === "overview") {
+      // Snapshot exact current walk-camera offset before flying up to Mapa
+      if (this.cameraMode === "room" && !this.camTransition) {
+        this.savedWalkOffset.copy(this.camera.position).sub(this.controls.target);
+      }
+      this.applyControlLimits("overview");
+      if (instant) {
+        this.camTransition = null;
+        this.camera.position.copy(MAP_CAM_POS);
+        this.controls.target.copy(MAP_CAM_TARGET);
+        this.controls.update();
+        return;
+      }
+      this.camTransition = {
+        startTimeMs: performance.now(),
+        durationMs: 720,
+        fromPos: this.camera.position.clone(),
+        fromTarget: this.controls.target.clone(),
+        toPos: MAP_CAM_POS.clone(),
+        toTarget: MAP_CAM_TARGET.clone(),
+        toMode: "overview",
+        dynamicAxoFollow: false,
+        returnOffset: null
+      };
+    } else {
+      const target = new THREE.Vector3(this.axoPos.x, 0.65, this.axoPos.z);
+      const destPos = target.clone().add(this.savedWalkOffset);
+      if (instant) {
+        this.camTransition = null;
+        this.applyControlLimits("room");
+        this.camera.position.copy(destPos);
+        this.controls.target.copy(target);
+        this.controls.update();
+        return;
+      }
+      this.controls.enabled = false;
+      this.cameraMode = "room";
+      this.camTransition = {
+        startTimeMs: performance.now(),
+        durationMs: 720,
+        fromPos: this.camera.position.clone(),
+        fromTarget: this.controls.target.clone(),
+        toPos: destPos,
+        toTarget: target,
+        toMode: "room",
+        dynamicAxoFollow: true,
+        returnOffset: this.savedWalkOffset.clone()
+      };
+    }
   }
 
   focusRoom(room: RoomId, mode: CameraMode, walkAxolotl = true, instant = false): void {
-    this.applyControlLimits(mode);
-
-    if (mode === "overview") {
-      this.desiredTarget.copy(OVERVIEW_TARGET);
-      this.desiredCamPos.copy(OVERVIEW_CAM);
-      if (instant) {
-        this.camera.position.copy(OVERVIEW_CAM);
-        this.controls.target.copy(OVERVIEW_TARGET);
-        this.camLerpActive = false;
-      } else {
-        this.camLerpActive = true;
-      }
-      return;
-    }
-
-    const meta = ROOM_META[room];
-    this.desiredTarget.copy(meta.center);
-    this.desiredCamPos.copy(meta.cameraOffset);
     if (instant) {
-      this.camera.position.copy(meta.cameraOffset);
-      this.controls.target.copy(meta.center);
-      this.camLerpActive = false;
       if (walkAxolotl && this.currentStage > 0) {
+        const meta = ROOM_META[room];
         this.axoPos.copy(meta.walkSpot);
         this.axolotl.root.position.copy(meta.walkSpot);
         this.walkQueue = [];
+        this.lastDetectedRoom = room;
       }
+      this.startCameraTransition(mode, true);
       return;
     }
-    this.camLerpActive = true;
 
+    // Only transition camera when mode actually changes!
+    if (mode !== this.cameraMode || this.camTransition) {
+      this.startCameraTransition(mode, false);
+    }
+
+    // Walk smoothly through open doorways to the target room (NEVER teleport!)
     if (walkAxolotl && this.currentStage > 0) {
       this.exitSpecialSpot(() => {
         const currentRoom = detectRoomAt(this.axoPos);
         const path = buildRoomPath(currentRoom, room);
-        // If target room is multiple rooms away, begin smoothly right at its doorway so the child immediately sees the axolotl walk through the door into the room!
-        if (path.length > 3) {
-          const entryDoor = path[path.length - 2];
-          this.axoPos.copy(entryDoor);
-          this.axolotl.root.position.copy(entryDoor);
-          this.walkQueue = [path[path.length - 1]];
-        } else {
-          this.walkQueue = path;
-        }
+        this.walkQueue = path;
         this.onWalkComplete = null;
       });
     }
@@ -780,6 +961,26 @@ export class SceneController {
     return out.toDataURL("image/png");
   }
 
+  private onKeyDown = (ev: KeyboardEvent): void => {
+    const tag = (ev.target as HTMLElement | null)?.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA") return;
+    const k = ev.key.toLowerCase();
+    if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) {
+      this.keysPressed.add(k);
+      this.walkQueue = [];
+      this.onWalkComplete = null;
+    }
+  };
+
+  private onKeyUp = (ev: KeyboardEvent): void => {
+    this.keysPressed.delete(ev.key.toLowerCase());
+  };
+
+  private onWindowBlur = (): void => {
+    this.keysPressed.clear();
+    this.joyVec.set(0, 0);
+  };
+
   private onResize = (): void => {
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.camera.updateProjectionMatrix();
@@ -839,7 +1040,9 @@ export class SceneController {
           this.world.obstacles
         );
         this.exitSpecialSpot(() => {
-          this.walkQueue = [safePt];
+          const fromRoom = detectRoomAt(this.axoPos);
+          const toRoom = detectRoomAt(safePt);
+          this.walkQueue = buildRoomPath(fromRoom, toRoom, safePt);
           this.onWalkComplete = null;
           this.effects.spawnFloorRipple(safePt);
         });
@@ -863,7 +1066,7 @@ export class SceneController {
           this.tourActive = false;
           this.controls.enabled = true;
           this.callbacks.onTourStep(null);
-          this.focusRoom("bathroom", "overview", false);
+          this.focusRoom("bathroom", "room", false);
         } else {
           const next = TOUR_STOPS[this.tourStepIndex];
           this.desiredCamPos.copy(next.camPos);
@@ -875,23 +1078,42 @@ export class SceneController {
       }
     }
 
-    // Smooth camera ease-in during room zoom / overview switch / tour
-    if (this.camLerpActive) {
-      const speed = this.tourActive ? 2.6 : 5.2;
-      const alpha = Math.min(1, dt * speed);
+    // 1. Finite Deterministic Camera Transition (Mapa ON <-> Walk Mode OFF) — exact stop at t=1.0!
+    if (this.camTransition) {
+      const tr = this.camTransition;
+      const rawT = Math.min(1, Math.max(0, (performance.now() - tr.startTimeMs) / tr.durationMs));
+      const ease = rawT < 0.5 ? 4 * rawT * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
+
+      if (tr.dynamicAxoFollow && tr.returnOffset) {
+        tr.toTarget.set(this.axoPos.x, 0.65, this.axoPos.z);
+        tr.toPos.copy(tr.toTarget).add(tr.returnOffset);
+      }
+
+      this.camera.position.lerpVectors(tr.fromPos, tr.toPos, ease);
+      this.controls.target.lerpVectors(tr.fromTarget, tr.toTarget, ease);
+
+      if (rawT >= 1) {
+        // Strict exact snap & clean stop (zero residual velocity, zero drift!)
+        this.camera.position.copy(tr.toPos);
+        this.controls.target.copy(tr.toTarget);
+        const endMode = tr.toMode;
+        this.camTransition = null;
+        this.applyControlLimits(endMode);
+      }
+      this.camera.lookAt(this.controls.target);
+    } else if (this.camLerpActive && this.tourActive) {
+      const alpha = Math.min(1, dt * 2.6);
       this.camera.position.lerp(this.desiredCamPos, alpha);
       this.controls.target.lerp(this.desiredTarget, alpha);
-      if (
-        !this.tourActive &&
-        this.camera.position.distanceTo(this.desiredCamPos) < 0.05 &&
-        this.controls.target.distanceTo(this.desiredTarget) < 0.05
-      ) {
-        this.camera.position.copy(this.desiredCamPos);
-        this.controls.target.copy(this.desiredTarget);
-        this.camLerpActive = false;
-      }
+      this.camera.lookAt(this.controls.target);
+    } else if (this.cameraMode === "overview") {
+      // Strictly hold exact fixed Mapa pose with zero drift
+      this.camera.position.copy(MAP_CAM_POS);
+      this.controls.target.copy(MAP_CAM_TARGET);
+      this.camera.lookAt(MAP_CAM_TARGET);
+    } else {
+      this.controls.update();
     }
-    this.controls.update();
 
     // Dynamic 360° Wall Cutaway!
     this.updateCutawayWalls(dt);
@@ -984,8 +1206,19 @@ export class SceneController {
       for (const w of this.world.toyCarWheels) w.rotation.z -= dt * 12;
     }
 
-    // --- AXOLOTL SMOOTH MOTION ENGINE (Hop / Slide / Swim / Collision-Safe Walk) ---
+    // --- AXOLOTL SMOOTH MOTION ENGINE (Joystick / WASD / Tap-to-Walk / Hop / Slide / Swim) ---
     let isWalking = false;
+    const prevAxoX = this.axoPos.x;
+    const prevAxoZ = this.axoPos.z;
+
+    // Combine Virtual Joystick + Keyboard WASD / Arrow Keys into camera-relative input
+    let inputX = this.joyVec.x;
+    let inputZ = this.joyVec.y;
+    if (this.keysPressed.has("a") || this.keysPressed.has("arrowleft")) inputX -= 1;
+    if (this.keysPressed.has("d") || this.keysPressed.has("arrowright")) inputX += 1;
+    if (this.keysPressed.has("w") || this.keysPressed.has("arrowup")) inputZ -= 1;
+    if (this.keysPressed.has("s") || this.keysPressed.has("arrowdown")) inputZ += 1;
+    const inputMag = Math.hypot(inputX, inputZ);
 
     if (this.activeHop) {
       this.activeHop.t += dt / this.activeHop.duration;
@@ -1031,6 +1264,58 @@ export class SceneController {
         this.swimRippleTimer = 0.55;
         this.effects.spawnWaterRipple(this.axoPos, 0.25, 0xe0f2fe, 2.2);
       }
+    } else if (inputMag > 0.08 && this.currentStage > 0 && !this.tourActive) {
+      if (this.inSpecialSpot) {
+        this.exitSpecialSpot(() => {});
+      } else {
+        isWalking = true;
+        const clampedMag = Math.min(1, inputMag);
+        const nx = inputX / inputMag;
+        const nz = inputZ / inputMag;
+
+        // Camera-relative ground forward & right vectors!
+        const camForward = new THREE.Vector3();
+        this.camera.getWorldDirection(camForward);
+        camForward.y = 0;
+        if (camForward.lengthSq() < 0.0001) camForward.set(0, 0, -1);
+        camForward.normalize();
+        const camRight = new THREE.Vector3().crossVectors(camForward, THREE.Object3D.DEFAULT_UP).normalize();
+
+        const moveDir = new THREE.Vector3()
+          .addScaledVector(camRight, nx)
+          .addScaledVector(camForward, -nz);
+        if (moveDir.lengthSq() > 0.0001) moveDir.normalize();
+
+        const speed = 5.0 * clampedMag;
+        const candidate = new THREE.Vector3(
+          this.axoPos.x + moveDir.x * speed * dt,
+          0.04,
+          this.axoPos.z + moveDir.z * speed * dt
+        );
+        // Smooth wall sliding: try full step, and if blocked on one axis let the other axis glide!
+        let resolved = resolveWorldCollision(candidate, this.world.walkRects, this.world.obstacles);
+        if (Math.hypot(resolved.x - this.axoPos.x, resolved.z - this.axoPos.z) < speed * dt * 0.15) {
+          const slideX = resolveWorldCollision(new THREE.Vector3(candidate.x, 0.04, this.axoPos.z), this.world.walkRects, this.world.obstacles);
+          const slideZ = resolveWorldCollision(new THREE.Vector3(this.axoPos.x, 0.04, candidate.z), this.world.walkRects, this.world.obstacles);
+          const dX = Math.hypot(slideX.x - this.axoPos.x, slideX.z - this.axoPos.z);
+          const dZ = Math.hypot(slideZ.x - this.axoPos.x, slideZ.z - this.axoPos.z);
+          resolved = dX >= dZ ? slideX : slideZ;
+        }
+        this.axoPos.copy(resolved);
+        this.axolotl.root.position.copy(this.axoPos);
+
+        const targetYaw = Math.atan2(moveDir.x, moveDir.z);
+        let deltaYaw = targetYaw - this.axolotl.root.rotation.y;
+        while (deltaYaw > Math.PI) deltaYaw -= Math.PI * 2;
+        while (deltaYaw < -Math.PI) deltaYaw += Math.PI * 2;
+        this.axolotl.root.rotation.y += deltaYaw * Math.min(1, dt * 12);
+
+        this.stepSoundTimer -= dt;
+        if (this.stepSoundTimer <= 0) {
+          this.stepSoundTimer = 0.25;
+          this.callbacks.onStepSound();
+        }
+      }
     } else if (this.walkQueue.length > 0 && this.currentStage > 0) {
       const target = this.walkQueue[0];
       const diff = new THREE.Vector3().subVectors(target, this.axoPos);
@@ -1038,7 +1323,7 @@ export class SceneController {
       const dist = diff.length();
       if (dist > 0.1) {
         isWalking = true;
-        const speed = 4.6;
+        const speed = 5.0;
         const step = Math.min(dist, speed * dt);
         diff.normalize();
         const candidate = this.axoPos.clone().addScaledVector(diff, step);
@@ -1076,6 +1361,74 @@ export class SceneController {
       }
     }
 
+    // Follow Camera in Walk Mode: glide smoothly with axolotl's exact (dx, dz) delta (zero inertia!)
+    const dx = this.axoPos.x - prevAxoX;
+    const dz = this.axoPos.z - prevAxoZ;
+    if (this.cameraMode === "room" && !this.camTransition && !this.tourActive && (Math.abs(dx) > 0.00001 || Math.abs(dz) > 0.00001)) {
+      this.camera.position.x += dx;
+      this.camera.position.z += dz;
+      this.controls.target.x += dx;
+      this.controls.target.z += dz;
+    }
+
+    // Detect room crossing automatically and notify UI so contextual buttons & active room pill update!
+    if (this.currentStage > 0) {
+      const nowRoom = detectRoomAt(this.axoPos);
+      if (nowRoom !== this.lastDetectedRoom) {
+        this.lastDetectedRoom = nowRoom;
+        this.callbacks.onRoomChanged?.(nowRoom);
+      }
+    }
+
+    // Update 3D Map Pin, Target Ring & Dotted Route Trail
+    const showMapOverlay = this.cameraMode === "overview" && !this.tourActive && this.currentStage > 0;
+    this.mapPinGroup.visible = showMapOverlay;
+    if (showMapOverlay) {
+      this.mapPinGroup.position.set(this.axoPos.x, 1.85 + Math.sin(elapsed * 5.2) * 0.16, this.axoPos.z);
+      const pulse = 1 + Math.sin(elapsed * 5.2) * 0.12;
+      this.mapPinGroup.children[3].scale.setScalar(pulse);
+    }
+
+    if (this.walkQueue.length > 0 && this.currentStage > 0) {
+      const dest = this.walkQueue[this.walkQueue.length - 1];
+      this.targetRingGroup.visible = true;
+      this.targetRingGroup.position.set(dest.x, 0.065, dest.z);
+      const s = 0.92 + Math.sin(elapsed * 6.5) * 0.14;
+      this.targetRingGroup.scale.setScalar(s);
+    } else {
+      this.targetRingGroup.visible = false;
+    }
+
+    // Dotted route trail along remaining waypoints in Mapa mode
+    let usedDots = 0;
+    if (showMapOverlay && this.walkQueue.length > 0) {
+      const poly = [this.axoPos, ...this.walkQueue];
+      const spacing = 0.58;
+      let carry = 0.35;
+      for (let seg = 0; seg < poly.length - 1 && usedDots < this.pathDotMeshes.length; seg++) {
+        const a = poly[seg];
+        const b = poly[seg + 1];
+        const segLen = Math.hypot(b.x - a.x, b.z - a.z);
+        if (segLen < 0.05) continue;
+        let d = carry;
+        while (d < segLen && usedDots < this.pathDotMeshes.length) {
+          const frac = d / segLen;
+          const dot = this.pathDotMeshes[usedDots++];
+          dot.visible = true;
+          dot.position.set(
+            THREE.MathUtils.lerp(a.x, b.x, frac),
+            0.35 + Math.sin(elapsed * 6 - usedDots * 0.5) * 0.06,
+            THREE.MathUtils.lerp(a.z, b.z, frac)
+          );
+          d += spacing;
+        }
+        carry = Math.max(0.15, d - segLen);
+      }
+    }
+    for (let i = usedDots; i < this.pathDotMeshes.length; i++) {
+      this.pathDotMeshes[i].visible = false;
+    }
+
     this.egg.update(dt, elapsed);
     this.axolotl.update(dt, elapsed, isWalking);
     this.effects.update(dt, elapsed);
@@ -1086,6 +1439,9 @@ export class SceneController {
   dispose(): void {
     cancelAnimationFrame(this.rafId);
     window.removeEventListener("resize", this.onResize);
+    window.removeEventListener("keydown", this.onKeyDown);
+    window.removeEventListener("keyup", this.onKeyUp);
+    window.removeEventListener("blur", this.onWindowBlur);
     this.canvas.removeEventListener("pointerdown", this.onPointerDown);
     this.canvas.removeEventListener("pointerup", this.onPointerUp);
     this.outlinePass.dispose();

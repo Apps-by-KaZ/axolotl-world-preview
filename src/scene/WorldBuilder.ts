@@ -356,6 +356,7 @@ function buildExpansionDoor(
   // Hinge pivot on left jamb
   const leafPivot = new THREE.Group();
   leafPivot.name = "leafPivot";
+  doorGroup.userData.doorLeaf = leafPivot;
   leafPivot.position.set(-0.46, 0, 0);
 
   const leaf = new THREE.Mesh(new RoundedBoxGeometry(0.92, 1.64, 0.11, 4, 0.035), leafMat);
@@ -413,20 +414,20 @@ export function buildWorld(): WorldRefs {
     { minX: -9.25, maxX: -5.55, minZ: -4.3, maxZ: -0.6 }, // Wardrobe
     { minX: 0.6, maxX: 4.3, minZ: -9.25, maxZ: -5.55 },   // Pool
     { minX: 5.55, maxX: 9.55, minZ: 0.55, maxZ: 4.3 },    // Garden
-    { minX: -0.8, maxX: 0.8, minZ: 3.3, maxZ: 4.3 },      // Bath <-> Dining
-    { minX: -0.8, maxX: 0.8, minZ: -1.6, maxZ: -0.6 },    // Bed <-> Play
-    { minX: -1.7, maxX: -0.6, minZ: -0.8, maxZ: 0.8 },    // Bath <-> Bed
-    { minX: 0.6, maxX: 1.7, minZ: -0.8, maxZ: 0.8 },      // Dining <-> Play
-    { minX: -5.8, maxX: -4.1, minZ: -3.0, maxZ: -1.9 },   // Bed <-> Wardrobe
-    { minX: 1.9, maxX: 3.0, minZ: -5.8, maxZ: -4.1 },     // Play <-> Pool
-    { minX: 4.1, maxX: 5.8, minZ: 1.9, maxZ: 3.0 }        // Dining <-> Garden
+    { minX: -0.95, maxX: 0.95, minZ: 3.05, maxZ: 4.35 },  // Bath <-> Dining (wide open)
+    { minX: -0.95, maxX: 0.95, minZ: -1.85, maxZ: -0.55 }, // Bed <-> Play (wide open)
+    { minX: -1.95, maxX: -0.55, minZ: -0.95, maxZ: 0.95 }, // Bath <-> Bed (wide open)
+    { minX: 0.55, maxX: 1.95, minZ: -0.95, maxZ: 0.95 },  // Dining <-> Play (wide open)
+    { minX: -5.85, maxX: -4.05, minZ: -3.15, maxZ: -1.75 }, // Bed <-> Wardrobe
+    { minX: 1.75, maxX: 3.15, minZ: -5.85, maxZ: -4.05 }, // Play <-> Pool
+    { minX: 4.05, maxX: 5.85, minZ: 1.75, maxZ: 3.15 }    // Dining <-> Garden
   ];
 
   const obstacles: ObstacleCollider[] = [
     { kind: "circle", x: 0, z: 0, r: 0.72 },
     { kind: "box", minX: -4.65, maxX: -1.65, minZ: 0.35, maxZ: 2.38 },
     { kind: "circle", x: -1.23, z: 1.25, r: 0.62 },
-    { kind: "box", minX: 1.15, maxX: 4.05, minZ: 0.55, maxZ: 2.75 },
+    { kind: "circle", x: 2.65, z: 1.72, r: 1.18 },
     { kind: "circle", x: 4.0, z: 0.8, r: 0.72 },
     { kind: "box", minX: -3.8, maxX: -1.0, minZ: -4.9, maxZ: -2.0 },
     { kind: "box", minX: -1.7, maxX: -0.35, minZ: -4.85, maxZ: -3.45 },
@@ -591,10 +592,10 @@ export function buildWorld(): WorldRefs {
     return g;
   };
 
-  makeCutawayWall(0.26, 1.85, 3.1, 0, 1.65, wainscotWallMat, 0.85);
-  makeCutawayWall(0.26, 1.95, 3.1, 0, -3.25, dotWallMat, 0.9);
-  const bathDividerWall = makeCutawayWall(3.15, 1.9, 0.26, -3.3, 0, waveWallMat, 0.85);
-  const diningDividerWall = makeCutawayWall(3.15, 1.85, 0.26, 3.3, 0, dotWallMat, 0.85);
+  makeCutawayWall(0.26, 1.85, 2.75, 0, 1.48, wainscotWallMat, 0.85);
+  makeCutawayWall(0.26, 1.95, 2.75, 0, -3.45, dotWallMat, 0.9);
+  const bathDividerWall = makeCutawayWall(2.8, 1.9, 0.26, -3.48, 0, waveWallMat, 0.85);
+  const diningDividerWall = makeCutawayWall(2.8, 1.85, 0.26, 3.48, 0, dotWallMat, 0.85);
 
   // Soft rounded center pillar with cap
   const centerPost = new THREE.Mesh(
@@ -611,12 +612,12 @@ export function buildWorld(): WorldRefs {
 
   makeCutawayWall(9.9, 0.65, 0.20, 0, 4.92, creamTrimMat, 0.45);
   makeCutawayWall(0.20, 1.85, 4.9, -4.92, 2.45, waveWallMat, 0.72);
-  makeCutawayWall(0.22, 1.9, 1.85, -4.92, -3.95, starWallMat, 0.85);
-  makeCutawayWall(0.22, 1.9, 1.85, -4.92, -0.95, starWallMat, 0.85);
-  makeCutawayWall(1.85, 1.95, 0.22, 0.95, -4.92, dotWallMat, 0.9);
-  makeCutawayWall(1.85, 1.95, 0.22, 3.95, -4.92, dotWallMat, 0.9);
-  makeCutawayWall(0.22, 1.85, 1.85, 4.92, 0.95, wainscotWallMat, 0.8);
-  makeCutawayWall(0.22, 1.85, 1.85, 4.92, 3.95, wainscotWallMat, 0.8);
+  makeCutawayWall(0.22, 1.9, 1.65, -4.92, -4.08, starWallMat, 0.85);
+  makeCutawayWall(0.22, 1.9, 1.65, -4.92, -0.82, starWallMat, 0.85);
+  makeCutawayWall(1.65, 1.95, 0.22, 0.82, -4.92, dotWallMat, 0.9);
+  makeCutawayWall(1.65, 1.95, 0.22, 4.08, -4.92, dotWallMat, 0.9);
+  makeCutawayWall(0.22, 1.85, 1.65, 4.92, 0.82, wainscotWallMat, 0.8);
+  makeCutawayWall(0.22, 1.85, 1.65, 4.92, 4.08, wainscotWallMat, 0.8);
   makeCutawayWall(0.20, 1.85, 4.9, 4.92, -2.45, dotWallMat, 0.85);
 
   makeCutawayWall(4.95, 2.05, 0.22, -7.4, -4.92, starWallMat, 1.0);

@@ -127,8 +127,8 @@ export class AppUI {
     }
     this.audio.playPop();
     this.store.setRoom(room);
-    this.store.setCameraMode("room");
-    this.scene.focusRoom(room, "room", true);
+    const keepMode = s.cameraMode === "overview" ? "overview" : "room";
+    this.scene.focusRoom(room, keepMode, true);
   }
 
   handleObjectInteract(tag: string): void {
@@ -691,8 +691,8 @@ export class AppUI {
           <button class="pill-btn hint-q-btn" data-hint-btn title="${tr.hud.hint}">?</button>
           <div class="stat-pill" title="${tr.hud.pearls}">🫧 <strong>${s.pearls}</strong></div>
           <div class="stat-pill stars-pill" title="${tr.hud.prestige}">${"⭐".repeat(stars)}</div>
-          <button class="pill-btn" data-toggle-cam title="${tr.camera.overview}">
-            ${s.cameraMode === "overview" ? "🔍 " + tr.camera.room : "🏠 " + tr.camera.overview}
+          <button class="pill-btn map-toggle-btn ${s.cameraMode === "overview" ? "map-active" : ""}" data-toggle-cam title="${tr.camera.overview}">
+            ${s.cameraMode === "overview" ? "↩️ " + tr.camera.room : "🗺️ " + tr.camera.overview}
           </button>
           <button class="pill-btn" data-recenter-cam title="${tr.camera.recenter}">🎯</button>
           <button class="pill-btn" data-replay-tour title="${tr.hud.replayTour}">🎬</button>
@@ -706,6 +706,8 @@ export class AppUI {
       ${this.toastText ? `<div class="toast-banner">${this.toastText}</div>` : ""}
       ${this.renderTourOverlay(s)}
       ${this.renderHintOverlay()}
+      ${this.renderMapLabels(s, isTour)}
+      ${this.renderJoystick(s, isTour)}
 
       <div class="hud-bottom ${isTour ? "hud-hidden" : ""}">
         ${this.renderTopActions(s)}
@@ -741,8 +743,8 @@ export class AppUI {
       const s = this.store.get();
       this.audio.playPop();
       this.store.markIntroSeen();
-      this.scene.stopIntroTour(s.activeRoom, "overview");
-      this.store.setCameraMode("overview");
+      this.scene.stopIntroTour(s.activeRoom, "room");
+      this.store.setCameraMode("room");
     });
 
     this.root.querySelector("[data-hint-btn]")?.addEventListener("click", () => {
@@ -802,7 +804,12 @@ export class AppUI {
       const next = s.cameraMode === "overview" ? "room" : "overview";
       this.store.setCameraMode(next);
       this.scene.focusRoom(s.activeRoom, next, false);
+      if (next === "overview") {
+        this.startMapLabelLoop();
+      }
     });
+    this.bindJoystick();
+    this.bindMapLabels();
 
     this.root.querySelector("[data-toggle-mute]")?.addEventListener("click", () => {
       const next = !this.store.get().muted;
@@ -957,7 +964,7 @@ export class AppUI {
       this.stopMinigame();
       this.store.resetToEgg();
       this.modal = null;
-      this.scene.focusRoom("bathroom", "overview", false);
+      this.scene.focusRoom("bathroom", "room", false);
     });
   }
 
@@ -972,4 +979,138 @@ export class AppUI {
     this.minigame = null;
     this.render();
   }
+
+  private renderJoystick(s: GameStateData, isTour: boolean): string {
+    if (isTour || s.stage === 0 || s.cameraMode !== "room" || this.modal) return "";
+    return `
+      <div class="joystick-zone" data-joystick aria-label="Walk Joystick">
+        <div class="joystick-base">
+          <span class="joy-arrow joy-up">▲</span>
+          <span class="joy-arrow joy-down">▼</span>
+          <span class="joy-arrow joy-left">◀</span>
+          <span class="joy-arrow joy-right">▶</span>
+          <div class="joystick-knob" data-joystick-knob></div>
+        </div>
+      </div>
+    `;
+  }
+
+  private renderMapLabels(s: GameStateData, isTour: boolean): string {
+    if (isTour || s.cameraMode !== "overview" || this.modal) return "";
+    const tr = t(s.lang);
+    const names: Record<RoomId, string> = {
+      bathroom: tr.rooms.bathroom,
+      dining: tr.rooms.dining,
+      bedroom: tr.rooms.bedroom,
+      playroom: tr.rooms.playroom,
+      wardrobe: tr.rooms.wardrobe,
+      pool: tr.rooms.pool,
+      garden: tr.rooms.garden
+    };
+    const pts = this.scene.getProjectedMapRoomPositions();
+    return `
+      <div class="map-labels-layer" data-map-labels>
+        ${pts
+          .map(
+            (p) => `
+          <button class="map-room-label ${s.activeRoom === p.id ? "active" : ""}" data-map-room="${p.id}" style="left:${Math.round(p.x)}px;top:${Math.round(p.y)}px;display:${p.visible ? "flex" : "none"}">
+            ${names[p.id]}
+          </button>
+        `
+          )
+          .join("")}
+      </div>
+    `;
+  }
+
+  private mapLabelRaf = 0;
+
+  private startMapLabelLoop(): void {
+    if (this.mapLabelRaf) window.cancelAnimationFrame(this.mapLabelRaf);
+    const tick = () => {
+      if (this.store.get().cameraMode !== "overview") {
+        this.mapLabelRaf = 0;
+        return;
+      }
+      this.updateMapLabelPositions();
+      this.mapLabelRaf = window.requestAnimationFrame(tick);
+    };
+    this.mapLabelRaf = window.requestAnimationFrame(tick);
+  }
+
+  private updateMapLabelPositions(): void {
+    const layer = this.root.querySelector<HTMLElement>("[data-map-labels]");
+    if (!layer) return;
+    const pts = this.scene.getProjectedMapRoomPositions();
+    for (const p of pts) {
+      const el = layer.querySelector<HTMLElement>(`[data-map-room="${p.id}"]`);
+      if (!el) continue;
+      el.style.left = `${Math.round(p.x)}px`;
+      el.style.top = `${Math.round(p.y)}px`;
+      el.style.display = p.visible ? "flex" : "none";
+    }
+  }
+
+  private bindMapLabels(): void {
+    this.root.querySelectorAll<HTMLElement>("[data-map-room]").forEach((btn) => {
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const room = btn.dataset.mapRoom as RoomId;
+        this.enterRoom(room);
+      });
+    });
+  }
+
+  private bindJoystick(): void {
+    const zone = this.root.querySelector<HTMLElement>("[data-joystick]");
+    const knob = this.root.querySelector<HTMLElement>("[data-joystick-knob]");
+    if (!zone || !knob) return;
+
+    let activePointerId: number | null = null;
+    const maxR = 30;
+
+    const updateFromClient = (cx: number, cy: number) => {
+      const rect = zone.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      let dx = cx - centerX;
+      let dy = cy - centerY;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      knob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+      this.scene.setJoystickVector(dx / maxR, dy / maxR);
+    };
+
+    const reset = () => {
+      activePointerId = null;
+      knob.style.transform = "translate(0px, 0px)";
+      this.scene.setJoystickVector(0, 0);
+    };
+
+    zone.addEventListener("pointerdown", (ev) => {
+      ev.stopPropagation();
+      ev.preventDefault();
+      activePointerId = ev.pointerId;
+      zone.setPointerCapture(ev.pointerId);
+      updateFromClient(ev.clientX, ev.clientY);
+    });
+
+    zone.addEventListener("pointermove", (ev) => {
+      if (activePointerId !== ev.pointerId) return;
+      ev.stopPropagation();
+      updateFromClient(ev.clientX, ev.clientY);
+    });
+
+    zone.addEventListener("pointerup", (ev) => {
+      if (activePointerId !== ev.pointerId) return;
+      ev.stopPropagation();
+      reset();
+    });
+
+    zone.addEventListener("pointercancel", reset);
+  }
+
 }

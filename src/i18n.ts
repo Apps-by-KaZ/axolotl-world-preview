@@ -61,8 +61,8 @@ export const STRINGS = {
       ]
     },
     camera: {
-      overview: "Přehled",
-      room: "Pokoj 360°",
+      overview: "Mapa",
+      room: "Zpět",
       recenter: "Zpět"
     },
     hud: {
@@ -246,8 +246,8 @@ export const STRINGS = {
       ]
     },
     camera: {
-      overview: "Overview",
-      room: "Room 360°",
+      overview: "Map",
+      room: "Back",
       recenter: "Reset"
     },
     hud: {

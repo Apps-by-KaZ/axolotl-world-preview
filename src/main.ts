@@ -21,7 +21,12 @@ const scene = new SceneController(canvas, {
   onBubblePop: () => ui?.onBubblePopped(),
   onObjectInteract: (tag) => ui?.handleObjectInteract(tag),
   onStepSound: () => audio.playStep(),
-  onTourStep: (step) => ui?.setTourStep(step)
+  onTourStep: (step) => ui?.setTourStep(step),
+  onRoomChanged: (room) => {
+    if (store.get().activeRoom !== room) {
+      store.setRoom(room);
+    }
+  }
 });
 
 ui = new AppUI(uiRoot, store, scene, audio);

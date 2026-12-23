@@ -139,7 +139,7 @@ function createDefaultState(): GameStateData {
     equipped: { head: "bow" },
     activeRoom: "bathroom",
     timeOfDay: "day",
-    cameraMode: "overview",
+    cameraMode: "room",
     previewUnlockDoors: true,
     muted: false,
     needs: {
