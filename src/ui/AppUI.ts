@@ -1,3 +1,4 @@
+import { addToBasket, FRIEND_NAMES, SHOP_ITEM_NAMES, type FriendId, type ShopItemKind } from "../scene/KitchenShop";
 import { toggleTvChannel, pokeMirror } from "../scene/WorldBuilder";
 import { t } from "../i18n";
 import {
@@ -151,6 +152,11 @@ export class AppUI {
     this.scene.stopIntroTour(s.activeRoom, "room");
   }
 
+  /** An animal friend noticed the axolotl walking close. */
+  onFriendGreet(id: FriendId): void {
+    this.audio.playFriend(id);
+  }
+
   showToast(text: string, ms = 2600): void {
     this.toastText = text;
     window.clearTimeout(this.toastTimer);
@@ -299,13 +305,43 @@ export class AppUI {
       this.showToast(tr.speech.sit);
       return;
     }
-    if (tag === "shop_snacks" || tag === "shop_outfits" || tag === "shop_toys" || tag === "shop_counter") {
-      const kind = tag.slice(5) as "snacks" | "outfits" | "toys" | "counter";
+    if (tag === "shop_turn_l" || tag === "shop_turn_r") {
+      this.scene.rotateWalkView(tag === "shop_turn_l" ? 1 : -1);
       this.audio.playPop();
-      this.scene.performShop(kind);
-      this.store.addReward(3, 1, { happiness: 7, ...(kind === "snacks" || kind === "counter" ? { hunger: 6 } : {}) });
-      const msg = { snacks: tr.speech.shopSnacks, outfits: tr.speech.shopOutfits, toys: tr.speech.shopToys, counter: tr.speech.shopCounter }[kind];
-      this.showToast(msg);
+      return;
+    }
+    if (tag.startsWith("shop_friend_")) {
+      const id = tag.slice(12) as FriendId;
+      this.audio.playFriend(id);
+      this.scene.performShopFriend(id);
+      this.store.addReward(2, 1, { happiness: 6 });
+      const nm = FRIEND_NAMES[id]?.[s.lang === "en" ? 1 : 0] ?? "";
+      this.showToast(s.lang === "en" ? `${nm} waves at you! Hi, friend! 👋💖` : `${nm} ti mává! Ahoj, kamaráde! 👋💖`);
+      return;
+    }
+    if (tag.startsWith("shop_item_") || tag === "shop_snacks" || tag === "shop_toys" || tag === "shop_cooler" || tag === "shop_grab") {
+      const pools: Record<string, ShopItemKind[]> = {
+        shop_snacks: ["chips", "pastry", "milk", "juice"], shop_toys: ["teddy", "ball", "apple", "banana"],
+        shop_cooler: ["smoothie", "juice", "milk", "icecream"], shop_grab: ["apple", "banana", "juice", "pastry", "teddy", "smoothie"]
+      };
+      const pool = pools[tag];
+      const kind = (pool ? pool[Math.floor(Math.random() * pool.length)] : tag.slice(10)) as ShopItemKind;
+      const n = addToBasket(kind);
+      this.audio.playPop();
+      this.scene.performShopPick();
+      const nm = SHOP_ITEM_NAMES[kind]?.[s.lang === "en" ? 1 : 0] ?? kind;
+      this.showToast(s.lang === "en" ? `🧺 Into the basket: ${nm}! (${n})` : `🧺 Do košíku: ${nm}! (${n})`, 1800);
+      return;
+    }
+    if (tag === "shop_checkout" || tag === "shop_counter") {
+      this.audio.playPop();
+      this.scene.performCheckout((n) => {
+        this.audio.playBeep(n);
+        this.store.addReward(3 + n, 1, { happiness: 8 });
+        this.showToast(n > 0
+          ? (s.lang === "en" ? `Beep beep! ${n}× scanned, it's all free! ✨🛒` : `Píp píp! ${n}× napípáno, všechno je zdarma! ✨🛒`)
+          : (s.lang === "en" ? "Beep! The basket is empty, grab some goodies from the shelves! 🧺" : "Píp! Košík je prázdný, natrhej si dobrůtky z regálů! 🧺"), 2800);
+      });
       return;
     }
     if (tag === "kitchen_tv") {
@@ -572,10 +608,9 @@ export class AppUI {
             { key: "kitchen_tv", icon: "night", label: s.lang === "en" ? "TV" : "Televize" }
           ],
       shop: [
-        { key: "shop_snacks", icon: "pastry", label: tr.actions.snacks },
-        { key: "shop_outfits", icon: "dressup", label: tr.actions.outfits },
-        { key: "shop_toys", icon: "plushie", label: tr.actions.toys },
-        { key: "shop_counter", icon: "shop", label: tr.actions.counter }
+        { key: "shop_grab", icon: "pastry", label: s.lang === "en" ? "To basket" : "Do košíku" },
+        { key: "shop_cooler", icon: "fridge", label: s.lang === "en" ? "Cooler" : "Vitrínka" },
+        { key: "shop_checkout", icon: "shop", label: s.lang === "en" ? "Checkout" : "Pokladna" }
       ],
       bedroom: [
         { key: "night", icon: "night", label: tr.actions.night },
@@ -605,7 +640,13 @@ export class AppUI {
     };
 
     const items = actionDefs[s.activeRoom] ?? [];
-    return `
+    const turnBtns = s.activeRoom === "shop"
+      ? `<div class="shop-turn">
+          <button class="shop-turn-btn" data-action="shop_turn_l" aria-label="${s.lang === "en" ? "Turn left" : "Otočit doleva"}">⟲</button>
+          <button class="shop-turn-btn" data-action="shop_turn_r" aria-label="${s.lang === "en" ? "Turn right" : "Otočit doprava"}">⟳</button>
+        </div>`
+      : "";
+    return turnBtns + `
       <div class="action-bar">
         ${items
           .map(

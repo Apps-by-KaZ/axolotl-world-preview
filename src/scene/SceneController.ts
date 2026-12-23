@@ -17,6 +17,10 @@ import {
   FRIDGE_AXO_SPOT,
   FRIDGE_VIEW,
   SHOP_SPOTS,
+  updateShop,
+  friendReact,
+  checkoutBasket,
+  type FriendId,
   STOVE_AXO_SPOT,
   isFridgeOpen,
   setFridgeOpen,
@@ -35,6 +39,7 @@ export interface SceneCallbacks {
   onTourDismiss?: () => void;
   onRoomChanged?: (room: RoomId) => void;
   onFridgeChange?: (open: boolean) => void;
+  onFriendGreet?: (id: FriendId) => void;
 }
 
 interface TourStop {
@@ -820,6 +825,45 @@ export class SceneController {
     });
   }
 
+  /** Instantly turn the walk camera around the axolotl by 45° (zero inertia). */
+  rotateWalkView(dir: 1 | -1): void {
+    this.savedWalkOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), dir * Math.PI / 4);
+  }
+
+  /** Tap an animal friend: it hops, waves and sends hearts. */
+  performShopFriend(id: FriendId): void {
+    const p = friendReact(id);
+    if (p) {
+      this.effects.spawnHearts(p, 7);
+      this.effects.spawnBurst(p, 0xf9a8d4, 10);
+    }
+    this.axolotl.triggerMood("happy", 1.6);
+  }
+
+  /** Small sparkle when an item is popped into the basket. */
+  performShopPick(): void {
+    this.effects.spawnBurst(this.axoPos.clone().add(new THREE.Vector3(0, 0.7, 0)), 0xfde047, 8);
+  }
+
+  /** Walk to the checkout, scan the basket with a beep + sparkles. */
+  performCheckout(onScan: (n: number) => void): void {
+    const sp = SHOP_SPOTS.counter;
+    this.exitSpecialSpot(() => {
+      const path = buildRoomPath(detectRoomAt(this.axoPos), "shop");
+      path[path.length - 1] = sp.spot.clone();
+      this.walkQueue = path;
+      this.onWalkComplete = () => {
+        this.axolotl.root.rotation.y = sp.yaw;
+        const n = checkoutBasket();
+        this.axolotl.triggerMood("happy", 2.2);
+        const scanner = new THREE.Vector3(9.1, 1.0, -2.95);
+        this.effects.spawnBurst(scanner, 0xf472b6, 18);
+        this.effects.spawnHearts(this.axoPos, 6);
+        onScan(n);
+      };
+    });
+  }
+
   /** Browse the shop: walk to a display and admire / pick up a free cute item. */
   performShop(kind: keyof typeof SHOP_SPOTS): void {
     const sp = SHOP_SPOTS[kind];
@@ -829,7 +873,7 @@ export class SceneController {
       this.walkQueue = path;
       this.onWalkComplete = () => {
         this.axolotl.root.rotation.y = sp.yaw;
-        this.axolotl.triggerMood(kind === "outfits" ? "twirl" : "happy", 2.0);
+        this.axolotl.triggerMood(kind === "toys" ? "twirl" : "happy", 2.0);
         this.effects.spawnHearts(this.axoPos, 5);
         this.effects.spawnBurst(this.axoPos.clone().add(new THREE.Vector3(0, 0.8, 0)), kind === "snacks" ? 0xf9a8d4 : 0xfde047, 12);
       };
@@ -1735,6 +1779,12 @@ export class SceneController {
     this.egg.update(dt, elapsed);
     this.axolotl.update(dt, elapsed, isWalking);
     this.effects.update(dt, elapsed);
+    const greeted = updateShop(dt, elapsed, this.axoPos);
+    if (greeted && this.currentStage > 0) {
+      const fp = friendReact(greeted);
+      if (fp) this.effects.spawnHearts(fp, 4);
+      this.callbacks.onFriendGreet?.(greeted);
+    }
 
     // Update shadow map ONLY when something shadow-casting moved (throttled every 2nd frame while walking)
     this.shadowFrameCounter++;

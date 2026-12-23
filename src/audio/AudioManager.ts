@@ -234,6 +234,18 @@ export class AudioManager {
     this.playTone(680, 0.14, "sine", 0.12, 0.24);
   }
 
+  /** Cheerful checkout scanner "píp!" */
+  playBeep(count = 1): void {
+    for (let i = 0; i < Math.min(5, Math.max(1, count)); i++) this.playTone(1568, 0.09, "square", 0.06, i * 0.16);
+    this.playMelody([784, 988, 1175, 1568], 0.08, "sine", 0.09);
+  }
+
+  /** Cute friend greeting sound per animal. */
+  playFriend(id: string): void {
+    const m: Record<string, number[]> = { bunny: [880, 1175, 1397], kitten: [1047, 988, 1319], puppy: [523, 659, 523], frog: [330, 262, 392] };
+    this.playMelody(m[id] ?? [660, 880], 0.09, id === "frog" ? "triangle" : "sine", 0.1);
+  }
+
   playPop(): void {
     const ctx = this.ensureContext();
     if (!ctx) return;

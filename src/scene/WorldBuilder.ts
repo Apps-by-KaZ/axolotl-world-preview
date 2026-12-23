@@ -472,12 +472,16 @@ export function buildWorld(): WorldRefs {
     { kind: "box", minX: 0.25, maxX: 1.55, minZ: 1.5, maxZ: 2.35 },
     { kind: "box", minX: 6.25, maxX: 8.65, minZ: 2.65, maxZ: 4.65 },
     { kind: "box", minX: 7.4, maxX: 9.85, minZ: 0.35, maxZ: 2.3 },
-    // Shop furniture
-    { kind: "box", minX: 5.65, maxX: 7.45, minZ: -4.95, maxZ: -4.2 },
-    { kind: "box", minX: 7.65, maxX: 9.45, minZ: -4.35, maxZ: -3.4 },
-    { kind: "box", minX: 8.95, maxX: 9.6, minZ: -3.25, maxZ: -1.2 },
-    { kind: "circle", x: 7.3, z: -2.55, r: 0.55 },
-    { kind: "box", minX: 5.5, maxX: 6.25, minZ: -3.25, maxZ: -1.95 }
+    // Shop furniture (roomy aisles all around the island shelf)
+    { kind: "box", minX: 5.6, maxX: 6.95, minZ: -4.95, maxZ: -4.17 },
+    { kind: "box", minX: 7.05, maxX: 8.65, minZ: -4.95, maxZ: -4.3 },
+    { kind: "box", minX: 6.52, maxX: 7.88, minZ: -3.02, maxZ: -2.48 },
+    { kind: "box", minX: 5.5, maxX: 6.08, minZ: -2.9, maxZ: -1.8 },
+    { kind: "box", minX: 8.78, maxX: 9.6, minZ: -3.55, maxZ: -1.85 },
+    { kind: "circle", x: 5.85, z: -3.55, r: 0.24 },
+    { kind: "circle", x: 7.65, z: -2.0, r: 0.24 },
+    { kind: "circle", x: 9.25, z: -1.25, r: 0.24 },
+    { kind: "circle", x: 8.4, z: -3.95, r: 0.24 }
   ];
 
   // ========================================================

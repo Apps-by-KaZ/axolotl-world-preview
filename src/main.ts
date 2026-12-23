@@ -24,6 +24,7 @@ const scene = new SceneController(canvas, {
   onTourStep: (step) => ui?.setTourStep(step),
   onTourDismiss: () => ui?.dismissTourIfActive(),
   onFridgeChange: (open) => ui?.setFridgeOpen(open),
+  onFriendGreet: (id) => ui?.onFriendGreet(id),
   onRoomChanged: (room) => {
     if (store.get().activeRoom !== room) {
       store.setRoom(room);
