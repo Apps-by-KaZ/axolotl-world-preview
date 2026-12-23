@@ -16,6 +16,7 @@ import {
 } from "./ProceduralTextures";
 import { buildFood } from "./FoodModels";
 import { buildKitchenExtras, buildShop, buildShopArch, buildTeaSet, SHOP_OFFSET } from "./KitchenShop";
+import { buildGiftChest } from "./GiftChest";
 import { buildTown, buildArrowSignpost, tagAll as townTag } from "./Town";
 
 export type DoorId = "door_spa" | "door_wardrobe" | "door_pool" | "door_garden";
@@ -185,6 +186,7 @@ export interface WorldRefs {
   nightSkyMesh: THREE.Mesh;
   ambientMotes: THREE.Group;
   doors: Record<DoorId, THREE.Group>;
+  giftChest: THREE.Group;
 }
 
 /** Clamps and resolves collisions against room walk rects & furniture obstacles so the axolotl NEVER clips! */
@@ -488,7 +490,7 @@ export function buildWorld(): WorldRefs {
     { kind: "box", minX: 2.95, maxX: 4.6, minZ: 0.0, maxZ: 0.82 }, // stove counter + mini fridge
     { kind: "box", minX: -3.8, maxX: -1.0, minZ: -4.9, maxZ: -2.0 },
     { kind: "box", minX: -1.7, maxX: -0.35, minZ: -4.85, maxZ: -3.45 },
-    { kind: "circle", x: 1.03, z: -3.5, r: 0.82 },
+    { kind: "circle", x: 0.83, z: -3.15, r: 0.72 },
     { kind: "box", minX: 2.95, maxX: 4.85, minZ: -4.55, maxZ: -2.95 },
     { kind: "circle", x: 0.73, z: -1.07, r: 0.72 },
     { kind: "box", minX: -8.6, maxX: -6.2, minZ: -4.95, maxZ: -3.45 },
@@ -756,6 +758,11 @@ export function buildWorld(): WorldRefs {
   root.add(doorMystery);
   cutawayWalls.push({ group: doorMystery, ax: 1.75, az: -4.92, bx: 3.15, bz: -4.92, overviewScale: 1.0 });
 
+  // Medium gift chest (Truhla na dárky) right beside the pink star Kumbal door
+  const giftChest = buildGiftChest();
+  root.add(giftChest);
+  obstacles.push({ kind: "box", minX: 0.62, maxX: 1.48, minZ: -4.9, maxZ: -4.3 });
+
   const doors: Record<DoorId, THREE.Group> = {
     door_spa: doorMystery,
     door_wardrobe: doorWardrobe,
@@ -771,7 +778,7 @@ export function buildWorld(): WorldRefs {
   // Garden gate in the back fence + clear arrow signpost pointing out to the Town
   buildShopArch(root, 6.5, 0.1);
   const townArrow = buildArrowSignpost(["Do městečka", "To Town ➔"], 1, 0xf9a8d4);
-  townArrow.position.set(7.75, 0.04, -0.35);
+  townArrow.position.set(5.95, 0.04, -0.3);
   townTag(townArrow, "town_gate");
   root.add(townArrow);
   const town = buildTown(root);
@@ -1267,9 +1274,9 @@ export function buildWorld(): WorldRefs {
 
   // Fuzzy Plush Teddy Bear
   const plushieGroup = new THREE.Group();
-  plushieGroup.position.set(-1.42, 0.04, -1.05);
+  plushieGroup.position.set(-1.62, 0.04, -0.7);
   plushieGroup.rotation.y = 0.55;
-  addContactShadow(playGroup, -1.42, -1.05, 1.02, 1.02, shadowTex);
+  addContactShadow(playGroup, -1.62, -0.7, 1.02, 1.02, shadowTex);
 
   const bearTex = makeFabricTexture("#d99b66", "#c2804a");
   const bearMat = new THREE.MeshStandardMaterial({ map: bearTex, roughness: 0.86 });
@@ -2379,6 +2386,7 @@ export function buildWorld(): WorldRefs {
     cutawayWalls,
     walkRects,
     obstacles,
+    giftChest,
     waterMesh,
     poolWaterMesh,
     beachBallMesh,

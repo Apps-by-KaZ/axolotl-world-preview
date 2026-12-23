@@ -1,3 +1,4 @@
+import { CHEST_SPOT } from "./GiftChest";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -919,6 +920,33 @@ export class SceneController {
   }
 
   private carriedMesh: THREE.Group | null = null;
+  private chestOpen = false;
+
+  /** Open/close the Playroom Gift Chest lid; when open, mini gifts peek out inside. */
+  setGiftChestOpen(open: boolean, previews: THREE.Group[] = []): void {
+    this.chestOpen = open;
+    const chest = this.world.giftChest;
+    const peek = chest.userData.peek as THREE.Group;
+    peek.clear();
+    if (open) {
+      previews.slice(0, 5).forEach((m, i) => {
+        m.traverse((c) => { c.userData.noContour = true; c.castShadow = false; c.userData.interact = "gift_chest"; });
+        const box = new THREE.Box3().setFromObject(m); const sz = box.getSize(new THREE.Vector3());
+        const k = 0.24 / Math.max(0.01, sz.x, sz.y, sz.z); m.scale.multiplyScalar(k);
+        m.position.set(-0.24 + (i % 3) * 0.24, 0.12 + Math.floor(i / 3) * 0.08, i >= 3 ? 0.08 : -0.04);
+        m.rotation.y = (i - 2) * 0.35;
+        peek.add(m);
+      });
+      this.effects.spawnBurst(chest.position.clone().add(new THREE.Vector3(0, 0.6, 0)), 0xfde047, 14);
+      this.effects.spawnBurst(chest.position.clone().add(new THREE.Vector3(0, 0.6, 0)), 0xf9a8d4, 10);
+    }
+    this.shadowDirty = true;
+  }
+
+  /** Walk next to the Gift Chest, then run a callback. */
+  walkToGiftChest(then: () => void): void {
+    this.walkToSpot("playroom", CHEST_SPOT, Math.PI, then);
+  }
 
   /** Show (or clear) the toy / goodie the axolotl carries along, floating right beside its paw. */
   setCarried(mesh: THREE.Group | null): void {
@@ -1607,6 +1635,13 @@ export class SceneController {
       m.position.y += Math.sin(elapsed * 1.4 + ph) * dt * 0.14;
     });
 
+    {
+      const lid = this.world.giftChest.userData.lid as THREE.Group;
+      const tgt = this.chestOpen ? -1.4 : 0;
+      lid.rotation.x += (tgt - lid.rotation.x) * Math.min(1, dt * 5);
+      const peek = this.world.giftChest.userData.peek as THREE.Group;
+      peek.children.forEach((c, i) => { c.position.y = 0.34 + Math.floor(i / 3) * 0.06 + Math.sin(elapsed * 2.4 + i) * 0.02; });
+    }
     // Smoothly swing open preview-unlocked expansion doors OR jiggle when locked!
     const doorList: DoorId[] = ["door_spa", "door_wardrobe", "door_pool", "door_garden"];
     for (const id of doorList) {

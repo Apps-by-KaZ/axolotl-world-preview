@@ -1771,3 +1771,11 @@ body,
 .bag-empty { color: #7c3aed; font-size: 14px; text-align: center; padding: 6px; }
 .bag-row { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
 .bag-btn { border: none; border-radius: 999px; padding: 8px 12px; background: #fbcfe8; color: #831843; font-weight: 800; font-size: 14px; cursor: pointer; }
+
+.chest-panel { border-color: #c084fc; pointer-events: auto; }
+.bag-panel { pointer-events: auto; }
+.chest-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-height: 210px; overflow-y: auto; }
+.chest-item { display: flex; flex-direction: column; align-items: center; gap: 2px; border: 2px solid #e9d5ff; border-radius: 14px; background: #fff; padding: 6px 4px; cursor: pointer; font-family: inherit; }
+.chest-emoji { font-size: 28px; }
+.chest-name { font-size: 12px; color: #6b21a8; font-weight: 700; text-align: center; }
+.chest-take { font-size: 12px; background: #fbcfe8; color: #831843; border-radius: 999px; padding: 2px 8px; font-weight: 800; }

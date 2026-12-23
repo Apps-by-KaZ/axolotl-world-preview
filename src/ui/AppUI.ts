@@ -52,6 +52,7 @@ export class AppUI {
 
   private modal: ModalKind = null;
   private bagOpen = false;
+  private chestOpen = false;
   private basketPicked: ShopItemKind[] = [];
   private fridgeOpen = false;
 
@@ -221,6 +222,31 @@ export class AppUI {
     this.scene.setCarried(itemMesh(id));
   }
 
+  private setChest(open: boolean): void {
+    this.chestOpen = open;
+    const uniq = townStore.data.chest.slice().reverse().filter((id, i, a) => a.indexOf(id) === i);
+    this.scene.setGiftChestOpen(open, open ? uniq.map((id) => itemMesh(id)) : []);
+  }
+
+  private renderChest(s: GameStateData): string {
+    if (!this.chestOpen) return "";
+    const en = s.lang === "en";
+    const counts = new Map<string, number>();
+    for (const id of townStore.data.chest) counts.set(id, (counts.get(id) ?? 0) + 1);
+    const carried = townStore.data.carried;
+    const ci = carried ? itemInfo(carried, en) : null;
+    return `<div class="bag-panel chest-panel">
+      <div class="bag-title">🎁 ${en ? "Gift Chest" : "Truhla na dárky"}</div>
+      <div class="chest-grid">
+        ${counts.size ? [...counts.entries()].reverse().map(([id, n]) => { const i = itemInfo(id, en); return `<button class="chest-item" data-action="gift_chest_take:${id}" title="${i.name}"><span class="chest-emoji">${i.emoji}</span><span class="chest-name">${i.name}${n > 1 ? " ×" + n : ""}</span><span class="chest-take">✋ ${en ? "Take" : "Vzít si"}</span></button>`; }).join("") : `<span class="bag-empty">${en ? "Empty for now: unwrap a gift in the Gift House!" : "Zatím prázdná: rozbal dárek v Dárkovně!"}</span>`}
+      </div>
+      <div class="bag-row">
+        ${ci ? `<button class="bag-btn" data-action="gift_chest_store">${ci.emoji} ${en ? "Put in chest" : "Uložit do truhly"}</button>` : ""}
+        <button class="bag-btn" data-action="gift_chest_close">✅ ${en ? "Close" : "Zavřít"}</button>
+      </div>
+    </div>`;
+  }
+
   private renderBag(s: GameStateData): string {
     if (!this.bagOpen) return "";
     const en = s.lang === "en";
@@ -252,6 +278,39 @@ export class AppUI {
     if (tag === "town_go_gift") { this.enterRoom("gifthouse"); this.showToast(en ? "Welcome to the Gift House! 🎁" : "Vítej v Dárkovně! 🎁"); return true; }
     if (tag === "town_go_school") { this.enterRoom("school"); this.showToast(en ? "Welcome to school! 🏫" : "Vítej ve škole! 🏫"); return true; }
     if (tag === "gift_shelf") { this.audio.playPop(); this.showToast(en ? "A new toy waits in the gift box every day! 🎁" : "Každý den čeká v dárečku nová hračka! 🎁", 2400); return true; }
+    if (tag === "gift_chest" || tag === "gift_chest_close") {
+      const open = tag === "gift_chest" ? !this.chestOpen : false;
+      if (open && this.store.get().activeRoom !== "playroom") this.enterRoom("playroom");
+      this.audio.playTone(open ? 220 : 180, 0.1, "triangle", 0.12, 0);
+      this.audio.playMelody(open ? [783.99, 1046.5, 1318.5] : [1046.5, 783.99], 0.08, "sine", 0.09);
+      this.bagOpen = false;
+      this.setChest(open);
+      if (open) this.scene.walkToGiftChest(() => {});
+      this.render();
+      return true;
+    }
+    if (tag.startsWith("gift_chest_take:")) {
+      const id = tag.slice(16);
+      if (townStore.takeFromChest(id)) {
+        this.audio.playPop();
+        this.scene.setCarried(itemMesh(id));
+        this.setChest(true);
+        this.showToast(en ? `You take ${itemInfo(id, en).name} to play with! ✨` : `Bereš si na hraní: ${itemInfo(id, en).name}! ✨`, 2200);
+      }
+      this.render();
+      return true;
+    }
+    if (tag === "gift_chest_store") {
+      const c = townStore.storeCarriedInChest();
+      if (c) {
+        this.audio.playMelody([523.25, 659.25, 783.99], 0.08, "sine", 0.1);
+        this.scene.setCarried(null);
+        this.setChest(true);
+        this.showToast(en ? "Tucked safely into the Gift Chest! 🎁" : "Uloženo do truhly na dárky! 🎁", 2200);
+      }
+      this.render();
+      return true;
+    }
     if (tag === "gift_box") {
       if (!townStore.giftReadyToday()) {
         this.audio.playPop();
@@ -263,10 +322,10 @@ export class AppUI {
       this.audio.playPop();
       this.scene.performGiftUnwrap(kind, () => {
         this.audio.playMelody([659.25, 783.99, 1046.5, 1318.5], 0.1, "sine", 0.12);
-        this.carry("toy:" + kind, true);
+        townStore.addToChest("toy:" + kind);
         this.store.addReward(5, 2, { happiness: 10 });
         const nm = TOY_NAMES[kind][en ? 1 : 0];
-        this.showToast(en ? `Surprise! A ${nm}! It's yours to carry 🎁✨` : `Překvapení! ${nm[0].toUpperCase() + nm.slice(1)}! Nosíš si ho s sebou 🎁✨`, 3200);
+        this.showToast(en ? `Surprise! A ${nm}! It's waiting in your Gift Chest in the Playroom 🎁✨` : `Překvapení! ${nm[0].toUpperCase() + nm.slice(1)}! Čeká na tebe v truhle v herně 🎁✨`, 3200);
       });
       return true;
     }
@@ -301,6 +360,7 @@ export class AppUI {
   }
 
   enterRoom(room: RoomId): void {
+    if (room !== "playroom" && this.chestOpen) this.setChest(false);
     // Walking to or from a room behind a closed door opens it first so the axolotl never gets stuck.
     for (const r of [this.store.get().activeRoom, room]) {
       const d = DOOR_FOR_ROOM[r];
@@ -740,7 +800,8 @@ export class AppUI {
       playroom: [
         { key: "music", icon: "music", label: tr.actions.music },
         { key: "hug", icon: "hug", label: tr.actions.hug },
-        { key: "plushie", icon: "plushie", label: tr.actions.plushie }
+        { key: "plushie", icon: "plushie", label: tr.actions.plushie },
+        { key: "gift_chest", icon: "plushie", label: s.lang === "en" ? "🎁 Gift Chest" : "🎁 Truhla" }
       ],
       wardrobe: [
         { key: "dressup", icon: "dressup", label: tr.actions.dressup },
@@ -1067,6 +1128,7 @@ export class AppUI {
 
       ${this.toastText ? `<div class="toast-banner">${this.toastText}</div>` : ""}
       ${this.renderBag(s)}
+      ${this.renderChest(s)}
       ${this.renderTourOverlay(s)}
       ${this.renderHintOverlay()}
       ${this.renderMapLabels(s, isTour)}
