@@ -13,6 +13,7 @@
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
+  -webkit-user-select: none;
 }
 
 html,
@@ -23,6 +24,10 @@ body,
   width: 100%;
   height: 100%;
   overflow: hidden;
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
   font-family: var(--font-ui);
   color: var(--text);
   background: #a5e1ff;
@@ -35,6 +40,9 @@ body,
   height: 100%;
   display: block;
   touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 #ui-root {
@@ -1334,18 +1342,18 @@ body,
 
 @media (max-width: 640px) {
   .joystick-zone {
-    left: 12px;
-    bottom: 206px;
-    width: 78px;
-    height: 78px;
+    left: 10px;
+    bottom: 198px;
+    width: 96px;
+    height: 96px;
   }
   .joystick-base {
-    width: 74px;
-    height: 74px;
+    width: 84px;
+    height: 84px;
   }
   .joystick-knob {
-    width: 32px;
-    height: 32px;
+    width: 38px;
+    height: 38px;
   }
   .map-room-label {
     font-size: 10.5px;
@@ -1375,4 +1383,44 @@ body,
   .map-room-label {
     background: rgba(255, 250, 253, 0.94) !important;
   }
+}
+
+/* Soft pastel floating touch-drag ring under finger on 3D canvas */
+.touch-drag-ring {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 104px;
+  height: 104px;
+  margin-left: -52px;
+  margin-top: -52px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 255, 255, 0.88);
+  background: radial-gradient(circle, rgba(244, 114, 182, 0.14) 0%, rgba(192, 132, 252, 0.08) 70%, transparent 100%);
+  box-shadow: 0 4px 16px rgba(236, 72, 153, 0.22);
+  pointer-events: none;
+  z-index: 24;
+  opacity: 0;
+  transition: opacity 0.1s ease-out;
+  will-change: transform, opacity;
+}
+
+.touch-drag-ring.visible {
+  opacity: 1;
+}
+
+.touch-drag-thumb {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 38px;
+  height: 38px;
+  margin-left: -19px;
+  margin-top: -19px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, rgba(244, 114, 182, 0.85), rgba(192, 132, 252, 0.85));
+  border: 2.5px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 3px 10px rgba(157, 23, 77, 0.28);
+  pointer-events: none;
+  will-change: transform;
 }

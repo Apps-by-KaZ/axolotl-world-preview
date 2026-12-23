@@ -38,6 +38,8 @@ export class AppUI {
   private postcardDataUrl = "";
 
   private tourStep: number | null = null;
+  private activeJoyPointerId: number | null = null;
+  private activeJoyTouchId: number | null = null;
   private hintPos: { x: number; y: number } | null = null;
   private hintCycle = 0;
 
@@ -53,10 +55,63 @@ export class AppUI {
     this.audio = audio;
 
     window.addEventListener("pointerdown", this.onGlobalPointerDown, { capture: true });
+    window.addEventListener("pointermove", this.onGlobalJoyPointerMove);
+    window.addEventListener("pointerup", this.onGlobalJoyPointerUp);
+    window.addEventListener("pointercancel", this.onGlobalJoyReset);
+    window.addEventListener("touchend", this.onGlobalJoyTouchEnd, { passive: true });
+    window.addEventListener("touchcancel", this.onGlobalJoyTouchEnd, { passive: true });
 
     this.store.subscribe(() => this.render());
     this.render();
   }
+
+  private updateJoyFromClient(cx: number, cy: number): void {
+    const zone = this.root.querySelector<HTMLElement>("[data-joystick]");
+    const knob = this.root.querySelector<HTMLElement>("[data-joystick-knob]");
+    if (!zone || !knob) {
+      this.onGlobalJoyReset();
+      return;
+    }
+    const maxR = 32;
+    const rect = zone.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    let dx = cx - centerX;
+    let dy = cy - centerY;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
+    }
+    knob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+    this.scene.setJoystickVector(dx / maxR, dy / maxR);
+  }
+
+  private onGlobalJoyPointerMove = (ev: PointerEvent): void => {
+    if (this.activeJoyPointerId !== ev.pointerId) return;
+    ev.stopPropagation();
+    ev.preventDefault();
+    this.updateJoyFromClient(ev.clientX, ev.clientY);
+  };
+
+  private onGlobalJoyPointerUp = (ev: PointerEvent): void => {
+    if (this.activeJoyPointerId !== ev.pointerId) return;
+    this.onGlobalJoyReset();
+  };
+
+  private onGlobalJoyTouchEnd = (): void => {
+    if (this.activeJoyTouchId !== null || this.activeJoyPointerId !== null) {
+      this.onGlobalJoyReset();
+    }
+  };
+
+  private onGlobalJoyReset = (): void => {
+    this.activeJoyPointerId = null;
+    this.activeJoyTouchId = null;
+    const knob = this.root.querySelector<HTMLElement>("[data-joystick-knob]");
+    if (knob) knob.style.transform = "translate(0px, 0px)";
+    this.scene.setJoystickVector(0, 0);
+  };
 
   private onGlobalPointerDown = (ev: PointerEvent): void => {
     if (!this.hintPos) return;
@@ -74,6 +129,14 @@ export class AppUI {
       this.store.markIntroSeen();
     }
     this.render();
+  }
+
+  dismissTourIfActive(): void {
+    if (this.tourStep === null) return;
+    this.store.markIntroSeen();
+    const s = this.store.get();
+    this.store.setCameraMode("room");
+    this.scene.stopIntroTour(s.activeRoom, "room");
   }
 
   showToast(text: string, ms = 2600): void {
@@ -136,9 +199,7 @@ export class AppUI {
     const tr = t(s.lang);
 
     if (tag === "door_spa") {
-      this.scene.triggerDoorKnock("door_spa");
-      this.audio.playVoice("door_locked");
-      this.showToast(tr.doors.door_spa, 2800);
+      this.enterRoom("pool");
       return;
     }
     if (tag === "door_wardrobe") {
@@ -158,7 +219,7 @@ export class AppUI {
       this.handleEggTap();
       return;
     }
-    if (tag === "bathtub") {
+    if (tag === "tub" || tag === "bathtub") {
       this.doAction("soap");
     } else if (tag === "table") {
       this.doAction("melon");
@@ -177,7 +238,7 @@ export class AppUI {
       this.audio.playPop();
       this.modal = "wardrobe";
       this.render();
-    } else if (tag === "pool_water") {
+    } else if (tag === "pool" || tag === "pool_water") {
       this.doAction("swim");
     } else if (tag === "sandbox") {
       this.doAction("sandbox");
@@ -1063,54 +1124,36 @@ export class AppUI {
 
   private bindJoystick(): void {
     const zone = this.root.querySelector<HTMLElement>("[data-joystick]");
-    const knob = this.root.querySelector<HTMLElement>("[data-joystick-knob]");
-    if (!zone || !knob) return;
-
-    let activePointerId: number | null = null;
-    const maxR = 30;
-
-    const updateFromClient = (cx: number, cy: number) => {
-      const rect = zone.getBoundingClientRect();
-      const centerX = rect.left + rect.width / 2;
-      const centerY = rect.top + rect.height / 2;
-      let dx = cx - centerX;
-      let dy = cy - centerY;
-      const dist = Math.hypot(dx, dy);
-      if (dist > maxR) {
-        dx = (dx / dist) * maxR;
-        dy = (dy / dist) * maxR;
-      }
-      knob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
-      this.scene.setJoystickVector(dx / maxR, dy / maxR);
-    };
-
-    const reset = () => {
-      activePointerId = null;
-      knob.style.transform = "translate(0px, 0px)";
-      this.scene.setJoystickVector(0, 0);
-    };
+    if (!zone) return;
 
     zone.addEventListener("pointerdown", (ev) => {
       ev.stopPropagation();
       ev.preventDefault();
-      activePointerId = ev.pointerId;
-      zone.setPointerCapture(ev.pointerId);
-      updateFromClient(ev.clientX, ev.clientY);
+      this.dismissTourIfActive();
+      this.activeJoyPointerId = ev.pointerId;
+      this.updateJoyFromClient(ev.clientX, ev.clientY);
     });
 
-    zone.addEventListener("pointermove", (ev) => {
-      if (activePointerId !== ev.pointerId) return;
+    zone.addEventListener("touchstart", (ev) => {
       ev.stopPropagation();
-      updateFromClient(ev.clientX, ev.clientY);
-    });
+      ev.preventDefault();
+      this.dismissTourIfActive();
+      if (this.activeJoyPointerId !== null || ev.touches.length === 0) return;
+      const t = ev.changedTouches[0] ?? ev.touches[0];
+      this.activeJoyTouchId = t.identifier;
+      this.updateJoyFromClient(t.clientX, t.clientY);
+    }, { passive: false });
 
-    zone.addEventListener("pointerup", (ev) => {
-      if (activePointerId !== ev.pointerId) return;
+    zone.addEventListener("touchmove", (ev) => {
       ev.stopPropagation();
-      reset();
-    });
-
-    zone.addEventListener("pointercancel", reset);
+      ev.preventDefault();
+      if (this.activeJoyPointerId !== null || this.activeJoyTouchId === null) return;
+      for (let i = 0; i < ev.touches.length; i++) {
+        if (ev.touches[i].identifier === this.activeJoyTouchId) {
+          this.updateJoyFromClient(ev.touches[i].clientX, ev.touches[i].clientY);
+          return;
+        }
+      }
+    }, { passive: false });
   }
-
 }

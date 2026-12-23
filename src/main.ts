@@ -22,6 +22,7 @@ const scene = new SceneController(canvas, {
   onObjectInteract: (tag) => ui?.handleObjectInteract(tag),
   onStepSound: () => audio.playStep(),
   onTourStep: (step) => ui?.setTourStep(step),
+  onTourDismiss: () => ui?.dismissTourIfActive(),
   onRoomChanged: (room) => {
     if (store.get().activeRoom !== room) {
       store.setRoom(room);

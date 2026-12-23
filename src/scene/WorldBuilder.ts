@@ -84,10 +84,10 @@ export const ROOM_META: Record<RoomId, RoomMeta> = {
   },
   pool: {
     id: "pool",
-    center: new THREE.Vector3(2.45, 0.5, -7.45),
-    walkSpot: new THREE.Vector3(2.45, 0.04, -5.55),
-    bounds: { minX: 0.6, maxX: 4.3, minZ: -9.25, maxZ: -5.55 },
-    cameraOffset: new THREE.Vector3(4.55, 3.25, -4.35)
+    center: new THREE.Vector3(-7.45, 0.5, 2.45),
+    walkSpot: new THREE.Vector3(-5.65, 0.04, 2.45),
+    bounds: { minX: -9.35, maxX: -5.45, minZ: 0.55, maxZ: 4.35 },
+    cameraOffset: new THREE.Vector3(-8.85, 3.25, 6.25)
   },
   garden: {
     id: "garden",
@@ -108,6 +108,7 @@ export interface WorldRefs {
   poolWaterMesh: THREE.Mesh;
   beachBallMesh: THREE.Mesh;
   floatieGroup: THREE.Group;
+  poolDuckGroup: THREE.Group;
   bedSpot: THREE.Vector3;
   bedApproachSpot: THREE.Vector3;
   tubSpot: THREE.Vector3;
@@ -392,6 +393,8 @@ function buildExpansionDoor(
   const lockShackle = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.017, 8, 16, Math.PI), brassMat);
   lockShackle.position.set(0.68, 1.08, 0.072);
   padlockGroup.add(lockBody, lockShackle);
+  padlockGroup.visible = false;
+  leafPivot.rotation.y = -1.42;
   doorGroup.userData.padlock = padlockGroup;
   leafPivot.add(padlockGroup);
 
@@ -414,14 +417,14 @@ export function buildWorld(): WorldRefs {
     { minX: -4.3, maxX: -0.6, minZ: -4.3, maxZ: -0.6 },   // Bedroom
     { minX: 0.6, maxX: 4.3, minZ: -4.3, maxZ: -0.6 },     // Playroom
     { minX: -9.25, maxX: -5.55, minZ: -4.3, maxZ: -0.6 }, // Wardrobe
-    { minX: 0.6, maxX: 4.3, minZ: -9.25, maxZ: -5.55 },   // Pool
+    { minX: -9.35, maxX: -5.45, minZ: 0.55, maxZ: 4.35 }, // Giant Axolotl Pool behind Bathroom fish door
+    { minX: -5.85, maxX: -4.05, minZ: 1.75, maxZ: 3.15 }, // Bath <-> Giant Pool (wide open!)
     { minX: 5.55, maxX: 9.55, minZ: 0.55, maxZ: 4.3 },    // Garden
     { minX: -0.95, maxX: 0.95, minZ: 3.05, maxZ: 4.35 },  // Bath <-> Dining (wide open)
     { minX: -0.95, maxX: 0.95, minZ: -1.85, maxZ: -0.55 }, // Bed <-> Play (wide open)
     { minX: -1.95, maxX: -0.55, minZ: -0.95, maxZ: 0.95 }, // Bath <-> Bed (wide open)
     { minX: 0.55, maxX: 1.95, minZ: -0.95, maxZ: 0.95 },  // Dining <-> Play (wide open)
     { minX: -5.85, maxX: -4.05, minZ: -3.15, maxZ: -1.75 }, // Bed <-> Wardrobe
-    { minX: 1.75, maxX: 3.15, minZ: -5.85, maxZ: -4.05 }, // Play <-> Pool
     { minX: 4.05, maxX: 5.85, minZ: 1.75, maxZ: 3.15 }    // Dining <-> Garden
   ];
 
@@ -440,8 +443,7 @@ export function buildWorld(): WorldRefs {
     { kind: "box", minX: -9.8, maxX: -8.35, minZ: -3.7, maxZ: -1.1 },
     { kind: "box", minX: -6.4, maxX: -5.1, minZ: -4.95, maxZ: -3.6 },
     { kind: "circle", x: -6.0, z: -1.05, r: 0.78 },
-    { kind: "box", minX: 0.75, maxX: 4.15, minZ: -9.15, maxZ: -5.95 },
-    { kind: "circle", x: 4.15, z: -5.65, r: 0.65 },
+    { kind: "box", minX: -9.35, maxX: -6.15, minZ: 0.72, maxZ: 4.18 },
     { kind: "box", minX: 6.25, maxX: 8.65, minZ: 2.65, maxZ: 4.65 },
     { kind: "box", minX: 7.4, maxX: 9.85, minZ: 0.35, maxZ: 2.3 }
   ];
@@ -493,7 +495,7 @@ export function buildWorld(): WorldRefs {
 
   addIslandSlab(10.5, 10.5, 0, 0);
   addIslandSlab(5.3, 5.3, -7.45, -2.45);
-  addIslandSlab(5.3, 5.3, 2.45, -7.45);
+  addIslandSlab(5.4, 5.3, -7.45, 2.45);
   addIslandSlab(5.5, 5.3, 7.55, 2.45, 0x86c879);
 
   const cloudBaseMat = new THREE.MeshStandardMaterial({ color: 0xf4ece4, roughness: 0.92, transparent: true, opacity: 0.84 });
@@ -536,7 +538,7 @@ export function buildWorld(): WorldRefs {
   makeFloor(-2.45, -2.45, 4.9, 4.9, new THREE.MeshStandardMaterial({ map: bedWood.map, bumpMap: bedWood.bumpMap, bumpScale: 0.015, roughness: 0.62 }), "bedroom");
   makeFloor(2.45, -2.45, 4.9, 4.9, new THREE.MeshStandardMaterial({ map: playWood.map, bumpMap: playWood.bumpMap, bumpScale: 0.015, roughness: 0.62 }), "playroom");
   makeFloor(-7.4, -2.45, 4.95, 4.9, new THREE.MeshStandardMaterial({ map: wardrobeWood.map, bumpMap: wardrobeWood.bumpMap, bumpScale: 0.015, roughness: 0.52 }), "wardrobe");
-  makeFloor(2.45, -7.4, 4.9, 4.95, new THREE.MeshStandardMaterial({ map: poolTiles.map, bumpMap: poolTiles.bumpMap, bumpScale: 0.02, roughness: 0.3 }), "pool");
+  makeFloor(-7.4, 2.45, 4.95, 4.9, new THREE.MeshStandardMaterial({ map: poolTiles.map, bumpMap: poolTiles.bumpMap, bumpScale: 0.02, roughness: 0.28 }), "pool");
   makeFloor(5.95, 2.45, 2.05, 4.9, new THREE.MeshStandardMaterial({ map: terraceWood.map, bumpMap: terraceWood.bumpMap, bumpScale: 0.02, roughness: 0.6 }), "garden");
   makeFloor(8.5, 2.45, 3.1, 4.9, new THREE.MeshStandardMaterial({ color: 0x7bc96f, roughness: 0.88 }), "garden");
 
@@ -613,11 +615,13 @@ export function buildWorld(): WorldRefs {
   root.add(centerCap);
 
   makeCutawayWall(9.9, 0.65, 0.20, 0, 4.92, creamTrimMat, 0.45);
-  makeCutawayWall(0.20, 1.85, 4.9, -4.92, 2.45, waveWallMat, 0.72);
+  makeCutawayWall(0.22, 1.85, 1.65, -4.92, 0.82, waveWallMat, 0.72);
+  makeCutawayWall(0.22, 1.85, 1.65, -4.92, 4.08, waveWallMat, 0.72);
+  makeCutawayWall(0.22, 1.95, 4.95, -9.85, 2.45, waveWallMat, 0.85);
+  makeCutawayWall(4.95, 0.65, 0.20, -7.4, 4.92, creamTrimMat, 0.45);
   makeCutawayWall(0.22, 1.9, 1.65, -4.92, -4.08, starWallMat, 0.85);
   makeCutawayWall(0.22, 1.9, 1.65, -4.92, -0.82, starWallMat, 0.85);
-  makeCutawayWall(1.65, 1.95, 0.22, 0.82, -4.92, dotWallMat, 0.9);
-  makeCutawayWall(1.65, 1.95, 0.22, 4.08, -4.92, dotWallMat, 0.9);
+  makeCutawayWall(4.95, 1.95, 0.22, 2.45, -4.92, dotWallMat, 0.9);
   makeCutawayWall(0.22, 1.85, 1.65, 4.92, 0.82, wainscotWallMat, 0.8);
   makeCutawayWall(0.22, 1.85, 1.65, 4.92, 4.08, wainscotWallMat, 0.8);
   makeCutawayWall(0.20, 1.85, 4.9, 4.92, -2.45, dotWallMat, 0.85);
@@ -626,14 +630,11 @@ export function buildWorld(): WorldRefs {
   makeCutawayWall(0.22, 1.95, 4.95, -9.85, -2.45, starWallMat, 0.85);
   makeCutawayWall(4.95, 0.85, 0.20, -7.4, 0.0, creamTrimMat, 0.45);
 
-  makeCutawayWall(4.95, 2.05, 0.22, 2.45, -9.85, waveWallMat, 1.0);
-  makeCutawayWall(0.22, 1.95, 4.95, 0.0, -7.4, waveWallMat, 0.85);
-  makeCutawayWall(0.22, 1.95, 4.95, 4.92, -7.4, waveWallMat, 0.85);
 
   // Soft rounded corner posts at main outer corners so walls join seamlessly!
   const cornerPosts: [number, number, number][] = [
     [-4.92, 4.92, 1.9], [4.92, 4.92, 1.9], [-4.92, -4.92, 2.0], [4.92, -4.92, 2.0],
-    [-9.85, -4.92, 2.05], [0, -9.85, 2.05], [4.92, -9.85, 2.05]
+    [-9.85, -4.92, 2.05], [-9.85, 4.92, 1.95]
   ];
   for (const [px, pz, ph] of cornerPosts) {
     const p = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, ph, 16), creamTrimMat);
@@ -645,20 +646,16 @@ export function buildWorld(): WorldRefs {
   // ========================================================
   // 5. FOUR SCULPTED 3D EXPANSION DOORS
   // ========================================================
-  const doorSpa = buildExpansionDoor("door_spa", 0x38bdf8, "🫧", "#e0f2fe", "#7dd3fc");
-  doorSpa.position.set(-4.82, 0.04, 2.45);
-  doorSpa.rotation.y = Math.PI / 2;
-  root.add(doorSpa);
+  // Open, unlocked fish archway door right next to the Bathroom leading to the Giant Axolotl Pool!
+  const doorPool = buildExpansionDoor("door_pool", 0x38bdf8, "🐟", "#e0f2fe", "#7dd3fc");
+  doorPool.position.set(-4.92, 0.04, 2.45);
+  doorPool.rotation.y = Math.PI / 2;
+  root.add(doorPool);
 
   const doorWardrobe = buildExpansionDoor("door_wardrobe", 0xc084fc, "👗", "#f3e8ff", "#d8b4fe");
   doorWardrobe.position.set(-4.92, 0.04, -2.45);
   doorWardrobe.rotation.y = Math.PI / 2;
   root.add(doorWardrobe);
-
-  const doorPool = buildExpansionDoor("door_pool", 0x38bdf8, "🏊", "#e0f2fe", "#7dd3fc");
-  doorPool.position.set(2.45, 0.04, -4.92);
-  root.add(doorPool);
-  cutawayWalls.push({ group: doorPool, ax: 1.75, az: -4.92, bx: 3.15, bz: -4.92, overviewScale: 1.0 });
 
   const doorGarden = buildExpansionDoor("door_garden", 0x4ade80, "🌻", "#dcfce7", "#86efac");
   doorGarden.position.set(4.92, 0.04, 2.45);
@@ -666,7 +663,7 @@ export function buildWorld(): WorldRefs {
   root.add(doorGarden);
 
   const doors: Record<DoorId, THREE.Group> = {
-    door_spa: doorSpa,
+    door_spa: doorPool,
     door_wardrobe: doorWardrobe,
     door_pool: doorPool,
     door_garden: doorGarden
@@ -1529,75 +1526,128 @@ export function buildWorld(): WorldRefs {
   wardrobeGroup.add(poufGroup);
 
   // ========================================================
-  // ROOM 6: PLAVECKÝ BAZÉN (SWIMMING POOL) — (2.45, 0, -7.4)
+  // ROOM 6: OBŘÍ BAZÉN PRO AXOLOTLÍKA (GIANT POOL RIGHT NEXT TO BATHROOM!) — (-7.4, 0, 2.45)
   // ========================================================
   const poolGroup = new THREE.Group();
-  poolGroup.position.set(2.45, 0, -7.4);
+  poolGroup.position.set(-7.4, 0, 2.45);
   root.add(poolGroup);
 
-  // Rounded beveled coping tiles around the pool basin
-  const copingMat = new THREE.MeshStandardMaterial({ color: 0xf4eee8, roughness: 0.32 });
-  const copN = new THREE.Mesh(new RoundedBoxGeometry(3.46, 0.16, 0.28, 1, 0.05), copingMat);
-  copN.position.set(0, 0.08, -1.72);
-  const copS = new THREE.Mesh(new RoundedBoxGeometry(3.46, 0.16, 0.28, 1, 0.05), copingMat);
-  copS.position.set(0, 0.08, 1.44);
-  const copW = new THREE.Mesh(new RoundedBoxGeometry(0.28, 0.16, 3.16, 1, 0.05), copingMat);
-  copW.position.set(-1.60, 0.08, -0.14);
-  const copE = new THREE.Mesh(new RoundedBoxGeometry(0.28, 0.16, 3.16, 1, 0.05), copingMat);
-  copE.position.set(1.60, 0.08, -0.14);
+  const copingMat = new THREE.MeshStandardMaterial({ color: 0xf7f1eb, roughness: 0.28 });
+  const poolAccentMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.24 });
+  const stepMat = new THREE.MeshStandardMaterial({ color: 0xbfe9ff, roughness: 0.25 });
+
+  // Giant sculpted pastel pool basin centered at local (-0.35, 0, 0) -> world (-7.75, 0, 2.45), size 3.48 x 3.56!
+  const copN = new THREE.Mesh(new RoundedBoxGeometry(3.48, 0.20, 0.28, 1, 0.06), copingMat);
+  copN.position.set(-0.35, 0.10, -1.78);
+  const copS = new THREE.Mesh(new RoundedBoxGeometry(3.48, 0.20, 0.28, 1, 0.06), copingMat);
+  copS.position.set(-0.35, 0.10, 1.78);
+  const copW = new THREE.Mesh(new RoundedBoxGeometry(0.28, 0.20, 3.56, 1, 0.06), copingMat);
+  copW.position.set(-1.95, 0.10, 0);
+  const copE = new THREE.Mesh(new RoundedBoxGeometry(0.28, 0.20, 3.56, 1, 0.06), copingMat);
+  copE.position.set(1.25, 0.10, 0);
+  for (const rim of [copN, copS, copW, copE]) {
+    rim.castShadow = true;
+    rim.receiveShadow = true;
+    rim.userData.interact = "pool";
+  }
   poolGroup.add(copN, copS, copW, copE);
 
+  // Pastel sky-blue inner tile border trim
+  const trimN = new THREE.Mesh(new RoundedBoxGeometry(3.04, 0.08, 0.09, 1, 0.03), poolAccentMat);
+  trimN.position.set(-0.35, 0.18, -1.62);
+  const trimS = new THREE.Mesh(new RoundedBoxGeometry(3.04, 0.08, 0.09, 1, 0.03), poolAccentMat);
+  trimS.position.set(-0.35, 0.18, 1.62);
+  poolGroup.add(trimN, trimS);
+
+  // Deep crystal-clear turquoise pool bed
   const poolBed = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.04, 2.96),
-    new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4 })
+    new THREE.PlaneGeometry(3.02, 3.36),
+    new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x0284c7, emissiveIntensity: 0.15, roughness: 0.32 })
   );
   poolBed.rotation.x = -Math.PI / 2;
-  poolBed.position.set(0, 0.05, -0.14);
+  poolBed.position.set(-0.35, 0.055, 0);
   poolBed.userData.interact = "pool";
   poolGroup.add(poolBed);
 
+  // Shimmering animated crystal-clear turquoise water surface
   const poolWaterMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.02, 2.94, 20, 20),
+    new THREE.PlaneGeometry(3.0, 3.34, 16, 16),
     new THREE.MeshStandardMaterial({
       color: 0x38bdf8,
-      emissive: 0x0ea5e9,
-      emissiveIntensity: 0.22,
+      emissive: 0x22d3ee,
+      emissiveIntensity: 0.28,
       roughness: 0.06,
       transparent: true,
-      opacity: 0.80
+      opacity: 0.78
     })
   );
   poolWaterMesh.rotation.x = -Math.PI / 2;
-  poolWaterMesh.position.set(0, 0.13, -0.14);
+  poolWaterMesh.position.set(-0.35, 0.16, 0);
   poolWaterMesh.userData.interact = "pool";
   poolWaterMesh.userData.noContour = true;
   poolGroup.add(poolWaterMesh);
 
-  // Smooth curved chrome pool ladder (TubeGeometry)
-  for (const lx of [-0.26, 0.26]) {
+  // Cute pastel rounded steps leading into the giant pool on the east side (facing Bathroom fish door!)
+  for (let si = 0; si < 3; si++) {
+    const step = new THREE.Mesh(
+      new RoundedBoxGeometry(0.24, 0.09, 1.15 - si * 0.12, 1, 0.035),
+      stepMat
+    );
+    step.position.set(1.04 - si * 0.22, 0.14 - si * 0.03, 0);
+    step.userData.interact = "pool";
+    poolGroup.add(step);
+  }
+
+  // Smooth curved chrome pool handrails by the steps
+  for (const lz of [-0.46, 0.46]) {
     const railCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(lx, 0.12, 1.24),
-      new THREE.Vector3(lx, 0.72, 1.24),
-      new THREE.Vector3(lx, 0.80, 1.44),
-      new THREE.Vector3(lx, 0.12, 1.56)
+      new THREE.Vector3(0.88, 0.12, lz),
+      new THREE.Vector3(0.88, 0.74, lz),
+      new THREE.Vector3(1.18, 0.80, lz),
+      new THREE.Vector3(1.36, 0.12, lz)
     ]);
-    const rail = new THREE.Mesh(new THREE.TubeGeometry(railCurve, 18, 0.028, 10, false), silverMat);
+    const rail = new THREE.Mesh(new THREE.TubeGeometry(railCurve, 14, 0.028, 8, false), silverMat);
     rail.castShadow = true;
     poolGroup.add(rail);
   }
 
-  // Glossy Inflatable Pink & Yellow Donut Floatie
+  // Cute floating yellow rubber duck in the Giant Pool!
+  const poolDuckGroup = new THREE.Group();
+  poolDuckGroup.position.set(-0.98, 0.23, -0.82);
+  const pDuckBody = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 12), duckMat);
+  pDuckBody.scale.set(1.24, 0.86, 0.96);
+  pDuckBody.castShadow = true;
+  pDuckBody.userData.interact = "pool";
+  const pDuckHead = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 12), duckMat);
+  pDuckHead.position.set(0.15, 0.18, 0);
+  pDuckHead.userData.interact = "pool";
+  const pDuckBeak = new THREE.Mesh(
+    new THREE.ConeGeometry(0.06, 0.11, 10),
+    new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.28 })
+  );
+  pDuckBeak.rotation.z = -Math.PI / 2;
+  pDuckBeak.position.set(0.30, 0.17, 0);
+  const pDuckEyeMat = new THREE.MeshBasicMaterial({ color: 0x1e1b4b });
+  for (const ez of [-0.075, 0.075]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), pDuckEyeMat);
+    eye.position.set(0.24, 0.22, ez);
+    poolDuckGroup.add(eye);
+  }
+  poolDuckGroup.add(pDuckBody, pDuckHead, pDuckBeak);
+  poolGroup.add(poolDuckGroup);
+
+  // Glossy Inflatable Pink & Yellow Donut Pool Float Ring
   const floatieGroup = new THREE.Group();
-  floatieGroup.position.set(-0.78, 0.18, -0.68);
+  floatieGroup.position.set(-0.85, 0.24, 0.88);
   const floatieRing = new THREE.Mesh(
-    new THREE.TorusGeometry(0.42, 0.15, 18, 36),
+    new THREE.TorusGeometry(0.46, 0.16, 14, 28),
     new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.16 })
   );
   floatieRing.rotation.x = Math.PI / 2;
   floatieRing.castShadow = true;
   floatieRing.userData.interact = "pool";
   const floatieStripe = new THREE.Mesh(
-    new THREE.TorusGeometry(0.42, 0.154, 14, 36, Math.PI * 0.65),
+    new THREE.TorusGeometry(0.46, 0.164, 12, 28, Math.PI * 0.65),
     new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.18 })
   );
   floatieStripe.rotation.x = Math.PI / 2;
@@ -1606,21 +1656,46 @@ export function buildWorld(): WorldRefs {
 
   // Plump Pastel Beach Ball
   const beachBallMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(0.28, 14, 10),
+    new THREE.SphereGeometry(0.30, 14, 10),
     new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.14 })
   );
-  beachBallMesh.position.set(0.86, 0.27, 0.42);
+  beachBallMesh.position.set(0.32, 0.30, -0.92);
   beachBallMesh.castShadow = true;
   beachBallMesh.userData.interact = "pool";
   const ballStripe = new THREE.Mesh(
-    new THREE.TorusGeometry(0.275, 0.04, 10, 24),
-    new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.18 })
+    new THREE.TorusGeometry(0.295, 0.045, 10, 20),
+    new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.18 })
   );
   beachBallMesh.add(ballStripe);
   poolGroup.add(beachBallMesh);
 
+  // Playful translucent pastel bubbles around the Giant Pool rim!
+  const bubbleMat = new THREE.MeshStandardMaterial({
+    color: 0xe0f2fe,
+    emissive: 0x7dd3fc,
+    emissiveIntensity: 0.2,
+    roughness: 0.08,
+    transparent: true,
+    opacity: 0.62
+  });
+  const bubbleSpots: [number, number, number, number][] = [
+    [-1.45, 0.38, -1.32, 0.14],
+    [-1.22, 0.56, -1.48, 0.09],
+    [0.72, 0.42, 1.38, 0.13],
+    [0.95, 0.62, 1.24, 0.08],
+    [-0.15, 0.34, 1.44, 0.11],
+    [0.65, 0.46, -1.42, 0.10]
+  ];
+  for (const [bx, by, bz, br] of bubbleSpots) {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(br, 10, 8), bubbleMat);
+    b.position.set(bx, by, bz);
+    b.userData.noContour = true;
+    b.userData.interact = "pool";
+    poolGroup.add(b);
+  }
+
   const poolPalm = buildPottedPlant(0x38bdf8);
-  poolPalm.position.set(1.70, 0.04, 1.75);
+  poolPalm.position.set(1.72, 0.04, -1.78);
   poolGroup.add(poolPalm);
 
   // ========================================================
@@ -2212,6 +2287,7 @@ export function buildWorld(): WorldRefs {
     poolWaterMesh,
     beachBallMesh,
     floatieGroup,
+    poolDuckGroup,
     bedSpot: new THREE.Vector3(-2.4, 0.62, -3.45),
     bedApproachSpot: new THREE.Vector3(-2.4, 0.04, -1.75),
     tubSpot: new THREE.Vector3(-3.1, 0.42, 1.4),
@@ -2219,8 +2295,8 @@ export function buildWorld(): WorldRefs {
     diningSpot: new THREE.Vector3(2.6, 0.04, 2.95),
     playSpot: new THREE.Vector3(2.45, 0.04, -2.1),
     wardrobeSpot: new THREE.Vector3(-7.35, 0.04, -2.2),
-    poolDeckSpot: new THREE.Vector3(2.45, 0.04, -5.6),
-    poolSwimCenter: new THREE.Vector3(2.45, 0.14, -7.55),
+    poolDeckSpot: new THREE.Vector3(-5.65, 0.04, 2.45),
+    poolSwimCenter: new THREE.Vector3(-7.75, 0.18, 2.45),
     sandboxApproachSpot: new THREE.Vector3(6.25, 0.04, 3.15),
     sandboxSpot: new THREE.Vector3(7.45, 0.2, 3.65),
     slideStartSpot: new THREE.Vector3(6.85, 0.04, 1.35),

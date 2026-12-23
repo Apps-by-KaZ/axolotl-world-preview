@@ -20,6 +20,7 @@ export interface SceneCallbacks {
   onObjectInteract: (obj: string) => void;
   onStepSound: () => void;
   onTourStep: (stepIndex: number | null) => void;
+  onTourDismiss?: () => void;
   onRoomChanged?: (room: RoomId) => void;
 }
 
@@ -47,8 +48,8 @@ interface SlideAnim {
 }
 
 // Exact deterministic fixed Bird's-Eye Map pose (shows all 7 rooms + lush garden!)
-export const MAP_CAM_POS = new THREE.Vector3(0.8, 16.5, 14.5);
-export const MAP_CAM_TARGET = new THREE.Vector3(0.6, 0.35, -1.0);
+export const MAP_CAM_POS = new THREE.Vector3(0.1, 15.8, 13.8);
+export const MAP_CAM_TARGET = new THREE.Vector3(0.0, 0.35, 0.25);
 const WALK_TARGET_Y = 0.85;
 const DEFAULT_WALK_OFFSET = new THREE.Vector3(0.22, 1.55, 4.15);
 const OVERVIEW_CAM = MAP_CAM_POS;
@@ -78,7 +79,8 @@ const TOUR_STOPS: TourStop[] = [
 const ROOM_EDGES: Record<RoomId, { to: RoomId; via: THREE.Vector3 }[]> = {
   bathroom: [
     { to: "dining", via: new THREE.Vector3(0, 0.04, 3.8) },
-    { to: "bedroom", via: new THREE.Vector3(-1.15, 0.04, 0) }
+    { to: "bedroom", via: new THREE.Vector3(-1.15, 0.04, 0) },
+    { to: "pool", via: new THREE.Vector3(-4.92, 0.04, 2.45) }
   ],
   dining: [
     { to: "bathroom", via: new THREE.Vector3(0, 0.04, 3.8) },
@@ -92,18 +94,17 @@ const ROOM_EDGES: Record<RoomId, { to: RoomId; via: THREE.Vector3 }[]> = {
   ],
   playroom: [
     { to: "dining", via: new THREE.Vector3(1.15, 0.04, 0) },
-    { to: "bedroom", via: new THREE.Vector3(0, 0.04, -1.1) },
-    { to: "pool", via: new THREE.Vector3(2.45, 0.04, -4.92) }
+    { to: "bedroom", via: new THREE.Vector3(0, 0.04, -1.1) }
   ],
   wardrobe: [{ to: "bedroom", via: new THREE.Vector3(-4.92, 0.04, -2.45) }],
-  pool: [{ to: "playroom", via: new THREE.Vector3(2.45, 0.04, -4.92) }],
+  pool: [{ to: "bathroom", via: new THREE.Vector3(-4.92, 0.04, 2.45) }],
   garden: [{ to: "dining", via: new THREE.Vector3(4.92, 0.04, 2.45) }]
 };
 
 function detectRoomAt(pos: THREE.Vector3): RoomId {
+  if (pos.x < -4.92 && pos.z >= 0) return "pool";
   if (pos.x < -4.92) return "wardrobe";
   if (pos.x > 4.92) return "garden";
-  if (pos.z < -4.92) return "pool";
   if (pos.x < 0 && pos.z >= 0) return "bathroom";
   if (pos.x >= 0 && pos.z >= 0) return "dining";
   if (pos.x < 0 && pos.z < 0) return "bedroom";
@@ -219,6 +220,13 @@ export class SceneController {
   };
 
   private pointerDownPos = new THREE.Vector2();
+  private canvasDragVec = new THREE.Vector2(0, 0);
+  private dragPointerId: number | null = null;
+  private dragTouchId: number | null = null;
+  private dragActive = false;
+  private eggDragTriggered = false;
+  private touchRingEl: HTMLDivElement | null = null;
+  private touchThumbEl: HTMLDivElement | null = null;
   private raycaster = new THREE.Raycaster();
   private currentStage = 0;
   private shadowDirty = true;
@@ -358,8 +366,16 @@ export class SceneController {
         textures: this.renderer.info.memory.textures
       }
     });
+    this.initTouchRing();
     canvas.addEventListener("pointerdown", this.onPointerDown);
+    canvas.addEventListener("pointermove", this.onPointerMove);
     canvas.addEventListener("pointerup", this.onPointerUp);
+    canvas.addEventListener("pointercancel", this.onPointerCancel);
+    canvas.addEventListener("lostpointercapture", this.onPointerCancel);
+    canvas.addEventListener("touchstart", this.onTouchStart, { passive: false });
+    canvas.addEventListener("touchmove", this.onTouchMove, { passive: false });
+    canvas.addEventListener("touchend", this.onTouchEnd, { passive: false });
+    canvas.addEventListener("touchcancel", this.onTouchEnd, { passive: false });
 
     this.animate();
   }
@@ -513,9 +529,11 @@ export class SceneController {
         this.savedWalkOffset.copy(DEFAULT_WALK_OFFSET);
       }
       this.applyControlLimits("overview");
+      const isPortrait = window.innerWidth < window.innerHeight;
+      const mapPos = isPortrait ? new THREE.Vector3(0.0, 26.5, 21.5) : MAP_CAM_POS.clone();
       if (instant) {
         this.camTransition = null;
-        this.camera.position.copy(MAP_CAM_POS);
+        this.camera.position.copy(mapPos);
         this.controls.target.copy(MAP_CAM_TARGET);
         this.controls.update();
         return;
@@ -525,7 +543,7 @@ export class SceneController {
         durationMs: 720,
         fromPos: this.camera.position.clone(),
         fromTarget: this.controls.target.clone(),
-        toPos: MAP_CAM_POS.clone(),
+        toPos: mapPos,
         toTarget: MAP_CAM_TARGET.clone(),
         toMode: "overview",
         dynamicAxoFollow: false,
@@ -1007,7 +1025,73 @@ export class SceneController {
   private onWindowBlur = (): void => {
     this.keysPressed.clear();
     this.joyVec.set(0, 0);
+    this.resetCanvasDrag();
   };
+
+  private initTouchRing(): void {
+    const host = this.canvas.parentElement ?? document.body;
+    const ring = document.createElement("div");
+    ring.className = "touch-drag-ring";
+    const thumb = document.createElement("div");
+    thumb.className = "touch-drag-thumb";
+    ring.appendChild(thumb);
+    host.appendChild(ring);
+    this.touchRingEl = ring;
+    this.touchThumbEl = thumb;
+  }
+
+  private showTouchRing(originX: number, originY: number, dx: number, dy: number): void {
+    if (!this.touchRingEl || !this.touchThumbEl) return;
+    const maxR = 52;
+    const dist = Math.hypot(dx, dy);
+    const scale = dist > maxR ? maxR / dist : 1;
+    this.touchRingEl.style.transform = `translate3d(${originX}px, ${originY}px, 0)`;
+    this.touchThumbEl.style.transform = `translate3d(${dx * scale}px, ${dy * scale}px, 0)`;
+    this.touchRingEl.classList.add("visible");
+  }
+
+  private hideTouchRing(): void {
+    this.touchRingEl?.classList.remove("visible");
+  }
+
+  private resetCanvasDrag(): void {
+    this.dragPointerId = null;
+    this.dragTouchId = null;
+    this.dragActive = false;
+    this.eggDragTriggered = false;
+    this.canvasDragVec.set(0, 0);
+    this.hideTouchRing();
+  }
+
+  private updateDragFromCoords(clientX: number, clientY: number): void {
+    const dx = clientX - this.pointerDownPos.x;
+    const dy = clientY - this.pointerDownPos.y;
+    const dist = Math.hypot(dx, dy);
+
+    if (this.currentStage === 0) {
+      if (dist > 14 && !this.eggDragTriggered) {
+        this.eggDragTriggered = true;
+        this.callbacks.onEggTap();
+      }
+      return;
+    }
+
+    if (this.cameraMode !== "room" || this.tourActive) return;
+
+    if (dist > 10) {
+      this.dragActive = true;
+    }
+    if (!this.dragActive) return;
+
+    const maxR = 52;
+    const mag = Math.min(1, dist / maxR);
+    const nx = dist > 0.001 ? (dx / dist) * mag : 0;
+    const nz = dist > 0.001 ? (dy / dist) * mag : 0;
+    this.canvasDragVec.set(nx, nz);
+    this.walkQueue = [];
+    this.onWalkComplete = null;
+    this.showTouchRing(this.pointerDownPos.x, this.pointerDownPos.y, dx, dy);
+  }
 
   private onResize = (): void => {
     this.camera.aspect = window.innerWidth / window.innerHeight;
@@ -1017,18 +1101,88 @@ export class SceneController {
   };
 
   private onPointerDown = (ev: PointerEvent): void => {
+    if (this.tourActive) {
+      this.callbacks.onTourDismiss?.();
+    }
+    this.dragPointerId = ev.pointerId;
+    this.dragActive = false;
+    this.eggDragTriggered = false;
     this.pointerDownPos.set(ev.clientX, ev.clientY);
+    try {
+      this.canvas.setPointerCapture(ev.pointerId);
+    } catch {
+      // Synthetic events in tests may not support pointer capture
+    }
+  };
+
+  private onPointerMove = (ev: PointerEvent): void => {
+    if (this.dragPointerId !== ev.pointerId) return;
+    this.updateDragFromCoords(ev.clientX, ev.clientY);
+  };
+
+  private onPointerCancel = (): void => {
+    this.resetCanvasDrag();
+  };
+
+  private onTouchStart = (ev: TouchEvent): void => {
+    if (ev.touches.length === 0) return;
+    ev.preventDefault();
+    if (this.tourActive) {
+      this.callbacks.onTourDismiss?.();
+    }
+    if (this.dragPointerId !== null) return;
+    const t = ev.changedTouches[0] ?? ev.touches[0];
+    this.dragTouchId = t.identifier;
+    this.dragActive = false;
+    this.eggDragTriggered = false;
+    this.pointerDownPos.set(t.clientX, t.clientY);
+  };
+
+  private onTouchMove = (ev: TouchEvent): void => {
+    ev.preventDefault();
+    if (this.dragPointerId !== null || this.dragTouchId === null) return;
+    for (let i = 0; i < ev.touches.length; i++) {
+      const t = ev.touches[i];
+      if (t.identifier === this.dragTouchId) {
+        this.updateDragFromCoords(t.clientX, t.clientY);
+        return;
+      }
+    }
+  };
+
+  private onTouchEnd = (ev: TouchEvent): void => {
+    if (this.dragPointerId !== null) return;
+    if (this.dragTouchId === null) return;
+    let matched: Touch | null = null;
+    for (let i = 0; i < ev.changedTouches.length; i++) {
+      if (ev.changedTouches[i].identifier === this.dragTouchId) {
+        matched = ev.changedTouches[i];
+        break;
+      }
+    }
+    if (!matched) return;
+    const wasDrag = this.dragActive || this.eggDragTriggered;
+    const dist = Math.hypot(matched.clientX - this.pointerDownPos.x, matched.clientY - this.pointerDownPos.y);
+    this.resetCanvasDrag();
+    if (this.tourActive || wasDrag || dist > 10) return;
+    this.handleCanvasTap(matched.clientX, matched.clientY);
   };
 
   private onPointerUp = (ev: PointerEvent): void => {
-    if (this.tourActive) return;
+    if (this.dragPointerId !== null && ev.pointerId !== this.dragPointerId) return;
+    const wasDrag = this.dragActive || this.eggDragTriggered;
     const dist = Math.hypot(ev.clientX - this.pointerDownPos.x, ev.clientY - this.pointerDownPos.y);
-    if (dist > 10) return;
+    this.resetCanvasDrag();
+    if (this.tourActive || wasDrag || dist > 10) return;
+    this.handleCanvasTap(ev.clientX, ev.clientY);
+  };
+
+  private handleCanvasTap(clientX: number, clientY: number): void {
 
     const rect = this.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(
-      ((ev.clientX - rect.left) / rect.width) * 2 - 1,
-      -((ev.clientY - rect.top) / rect.height) * 2 + 1
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1
     );
     this.raycaster.setFromCamera(ndc, this.camera);
 
@@ -1076,7 +1230,7 @@ export class SceneController {
         });
       }
     }
-  };
+  }
 
   private animate = (): void => {
     this.rafId = requestAnimationFrame(this.animate);
@@ -1136,7 +1290,11 @@ export class SceneController {
       this.camera.lookAt(this.controls.target);
     } else if (this.cameraMode === "overview") {
       // Strictly hold exact fixed Mapa pose with zero drift
-      this.camera.position.copy(MAP_CAM_POS);
+      if (window.innerWidth < window.innerHeight) {
+        this.camera.position.set(0.0, 26.5, 21.5);
+      } else {
+        this.camera.position.copy(MAP_CAM_POS);
+      }
       this.controls.target.copy(MAP_CAM_TARGET);
       this.camera.lookAt(MAP_CAM_TARGET);
     } else {
@@ -1173,9 +1331,11 @@ export class SceneController {
 
     // Gentle animated water surfaces & floating pool toys!
     this.world.waterMesh.position.y = 0.785 + Math.sin(elapsed * 2.8) * 0.014;
-    this.world.poolWaterMesh.position.y = 0.18 + Math.sin(elapsed * 2.4) * 0.016;
-    this.world.floatieGroup.position.y = 0.27 + Math.sin(elapsed * 2.2) * 0.025;
+    this.world.poolWaterMesh.position.y = 0.16 + Math.sin(elapsed * 2.4) * 0.016;
+    this.world.floatieGroup.position.y = 0.24 + Math.sin(elapsed * 2.2) * 0.025;
     this.world.floatieGroup.rotation.y = elapsed * 0.25;
+    this.world.poolDuckGroup.position.y = 0.23 + Math.sin(elapsed * 2.5 + 0.8) * 0.024;
+    this.world.poolDuckGroup.rotation.y = Math.sin(elapsed * 0.7) * 0.45;
 
     if (this.beachBallBounceTimer > 0) {
       this.beachBallBounceTimer -= dt;
@@ -1200,7 +1360,7 @@ export class SceneController {
         const decay = this.doorShakeTimers[id] / 0.7;
         hinge.rotation.y = Math.sin(elapsed * 42) * 0.1 * decay;
       } else {
-        const shouldOpen = this.previewUnlockDoors && id !== "door_spa";
+        const shouldOpen = true;
         const padlock = this.world.doors[id]?.userData?.padlock as THREE.Group | undefined;
         if (padlock) padlock.visible = !shouldOpen;
         const targetRot = shouldOpen ? -1.42 : 0;
@@ -1244,9 +1404,9 @@ export class SceneController {
     const prevAxoX = this.axoPos.x;
     const prevAxoZ = this.axoPos.z;
 
-    // Combine Virtual Joystick + Keyboard WASD / Arrow Keys into camera-relative input
-    let inputX = this.joyVec.x;
-    let inputZ = this.joyVec.y;
+    // Combine Virtual Joystick + Floating Canvas Touch-Drag + Keyboard WASD / Arrow Keys
+    let inputX = this.joyVec.x + this.canvasDragVec.x;
+    let inputZ = this.joyVec.y + this.canvasDragVec.y;
     if (this.keysPressed.has("a") || this.keysPressed.has("arrowleft")) inputX -= 1;
     if (this.keysPressed.has("d") || this.keysPressed.has("arrowright")) inputX += 1;
     if (this.keysPressed.has("w") || this.keysPressed.has("arrowup")) inputZ -= 1;
@@ -1280,8 +1440,8 @@ export class SceneController {
       }
     } else if (this.swimmingActive && this.currentStage > 0) {
       this.swimAngle += dt * 1.15;
-      const cx = this.world.poolSwimCenter.x + Math.cos(this.swimAngle) * 0.72;
-      const cz = this.world.poolSwimCenter.z + Math.sin(this.swimAngle * 1.2) * 0.62;
+      const cx = this.world.poolSwimCenter.x + Math.cos(this.swimAngle) * 0.88;
+      const cz = this.world.poolSwimCenter.z + Math.sin(this.swimAngle * 1.2) * 0.82;
       const dx = cx - this.axoPos.x;
       const dz = cz - this.axoPos.z;
       this.axoPos.set(cx, 0.14 + Math.sin(elapsed * 3.5) * 0.03, cz);
@@ -1483,7 +1643,15 @@ export class SceneController {
     window.removeEventListener("keyup", this.onKeyUp);
     window.removeEventListener("blur", this.onWindowBlur);
     this.canvas.removeEventListener("pointerdown", this.onPointerDown);
+    this.canvas.removeEventListener("pointermove", this.onPointerMove);
     this.canvas.removeEventListener("pointerup", this.onPointerUp);
+    this.canvas.removeEventListener("pointercancel", this.onPointerCancel);
+    this.canvas.removeEventListener("lostpointercapture", this.onPointerCancel);
+    this.canvas.removeEventListener("touchstart", this.onTouchStart);
+    this.canvas.removeEventListener("touchmove", this.onTouchMove);
+    this.canvas.removeEventListener("touchend", this.onTouchEnd);
+    this.canvas.removeEventListener("touchcancel", this.onTouchEnd);
+    this.touchRingEl?.remove();
     this.outlinePass.dispose();
     this.controls.dispose();
     this.renderer.dispose();
