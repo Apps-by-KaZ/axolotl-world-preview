@@ -49,7 +49,8 @@ interface SlideAnim {
 // Exact deterministic fixed Bird's-Eye Map pose (shows all 7 rooms + lush garden!)
 export const MAP_CAM_POS = new THREE.Vector3(0.8, 16.5, 14.5);
 export const MAP_CAM_TARGET = new THREE.Vector3(0.6, 0.35, -1.0);
-const DEFAULT_WALK_OFFSET = new THREE.Vector3(2.05, 3.15, 3.45);
+const WALK_TARGET_Y = 0.85;
+const DEFAULT_WALK_OFFSET = new THREE.Vector3(0.22, 1.55, 4.15);
 const OVERVIEW_CAM = MAP_CAM_POS;
 const OVERVIEW_TARGET = MAP_CAM_TARGET;
 
@@ -254,11 +255,15 @@ export class SceneController {
     // STRICT ZERO-INERTIA KID-PROOF ORBIT CONTROLS!
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = false;
+    this.controls.dampingFactor = 0;
+    this.controls.enableRotate = false;
+    this.controls.enablePan = false;
+    this.controls.enableZoom = false;
     this.controls.enablePan = false;
     this.controls.rotateSpeed = 0.72;
     this.controls.zoomSpeed = 0.85;
     this.controls.target.copy(this.desiredTarget);
-    const initTarget = new THREE.Vector3(this.axoPos.x, 0.65, this.axoPos.z);
+    const initTarget = new THREE.Vector3(this.axoPos.x, WALK_TARGET_Y, this.axoPos.z);
     this.desiredTarget.copy(initTarget);
     this.desiredCamPos.copy(initTarget).add(this.savedWalkOffset);
     this.camera.position.copy(this.desiredCamPos);
@@ -338,19 +343,13 @@ export class SceneController {
 
   private applyControlLimits(mode: CameraMode): void {
     this.cameraMode = mode;
-    if (mode === "overview") {
-      this.controls.enabled = false;
-      this.controls.minDistance = 10.0;
-      this.controls.maxDistance = 25.0;
-      this.controls.minPolarAngle = 0.38;
-      this.controls.maxPolarAngle = 0.94;
-    } else {
-      this.controls.enabled = !this.tourActive;
-      this.controls.minDistance = 2.8;
-      this.controls.maxDistance = 6.8;
-      this.controls.minPolarAngle = 0.24;
-      this.controls.maxPolarAngle = 1.08;
-    }
+    this.controls.enableDamping = false;
+    this.controls.dampingFactor = 0;
+    this.controls.enableRotate = false;
+    this.controls.enablePan = false;
+    this.controls.enableZoom = false;
+    // Lock camera angle in both Walk mode (fixed friend-level front view) and Mapa mode (fixed bird's-eye)
+    this.controls.enabled = false;
   }
 
   private buildNavigationOverlays(): void {
@@ -488,7 +487,7 @@ export class SceneController {
     if (toMode === "overview") {
       // Snapshot exact current walk-camera offset before flying up to Mapa
       if (this.cameraMode === "room" && !this.camTransition) {
-        this.savedWalkOffset.copy(this.camera.position).sub(this.controls.target);
+        this.savedWalkOffset.copy(DEFAULT_WALK_OFFSET);
       }
       this.applyControlLimits("overview");
       if (instant) {
@@ -510,7 +509,7 @@ export class SceneController {
         returnOffset: null
       };
     } else {
-      const target = new THREE.Vector3(this.axoPos.x, 0.65, this.axoPos.z);
+      const target = new THREE.Vector3(this.axoPos.x, WALK_TARGET_Y, this.axoPos.z);
       const destPos = target.clone().add(this.savedWalkOffset);
       if (instant) {
         this.camTransition = null;
@@ -546,6 +545,7 @@ export class SceneController {
         this.lastDetectedRoom = room;
       }
       this.startCameraTransition(mode, true);
+      this.updateCutawayWalls(1.0);
       return;
     }
 
@@ -894,15 +894,18 @@ export class SceneController {
       let targetScaleY = this.cameraMode === "overview" ? wall.overviewScale : 1.0;
 
       if (this.cameraMode === "room") {
-        // Check if wall intersects either camera->target OR camera->axolotl sightline
-        const blocksTarget = segmentsIntersect2D(camX, camZ, tgtX, tgtZ, wall.ax, wall.az, wall.bx, wall.bz);
-        const blocksAxo = segmentsIntersect2D(camX, camZ, axoX, axoZ, wall.ax, wall.az, wall.bx, wall.bz);
-        if (blocksTarget || blocksAxo) {
-          targetScaleY = 0.14;
+        // 3-ray front frustum fan (center, left, right) so no front/partition wall EVER blocks the lower friend-level camera!
+        const blocksCenter =
+          segmentsIntersect2D(camX, camZ, tgtX, tgtZ, wall.ax, wall.az, wall.bx, wall.bz) ||
+          segmentsIntersect2D(camX, camZ, axoX, axoZ, wall.ax, wall.az, wall.bx, wall.bz);
+        const blocksLeft = segmentsIntersect2D(camX - 0.85, camZ, axoX - 1.55, axoZ, wall.ax, wall.az, wall.bx, wall.bz);
+        const blocksRight = segmentsIntersect2D(camX + 0.85, camZ, axoX + 1.55, axoZ, wall.ax, wall.az, wall.bx, wall.bz);
+        if (blocksCenter || blocksLeft || blocksRight) {
+          targetScaleY = 0.10;
         }
       }
 
-      wall.group.scale.y += (targetScaleY - wall.group.scale.y) * Math.min(1, dt * 11);
+      wall.group.scale.y += (targetScaleY - wall.group.scale.y) * Math.min(1, dt * 16);
     }
   }
 
@@ -1085,7 +1088,7 @@ export class SceneController {
       const ease = rawT < 0.5 ? 4 * rawT * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
 
       if (tr.dynamicAxoFollow && tr.returnOffset) {
-        tr.toTarget.set(this.axoPos.x, 0.65, this.axoPos.z);
+        tr.toTarget.set(this.axoPos.x, WALK_TARGET_Y, this.axoPos.z);
         tr.toPos.copy(tr.toTarget).add(tr.returnOffset);
       }
 
@@ -1112,7 +1115,10 @@ export class SceneController {
       this.controls.target.copy(MAP_CAM_TARGET);
       this.camera.lookAt(MAP_CAM_TARGET);
     } else {
-      this.controls.update();
+      // Strictly lock 1:1 to axolotl at friend-level front offset (ZERO inertia, ZERO drift!)
+      this.controls.target.set(this.axoPos.x, WALK_TARGET_Y, this.axoPos.z);
+      this.camera.position.copy(this.controls.target).add(this.savedWalkOffset);
+      this.camera.lookAt(this.controls.target);
     }
 
     // Dynamic 360° Wall Cutaway!
@@ -1170,8 +1176,10 @@ export class SceneController {
         hinge.rotation.y = Math.sin(elapsed * 42) * 0.1 * decay;
       } else {
         const shouldOpen = this.previewUnlockDoors && id !== "door_spa";
+        const padlock = this.world.doors[id]?.userData?.padlock as THREE.Group | undefined;
+        if (padlock) padlock.visible = !shouldOpen;
         const targetRot = shouldOpen ? -1.42 : 0;
-        hinge.rotation.y += (targetRot - hinge.rotation.y) * Math.min(1, dt * 6);
+        hinge.rotation.y += (targetRot - hinge.rotation.y) * Math.min(1, dt * 10);
       }
     }
 
@@ -1361,14 +1369,11 @@ export class SceneController {
       }
     }
 
-    // Follow Camera in Walk Mode: glide smoothly with axolotl's exact (dx, dz) delta (zero inertia!)
-    const dx = this.axoPos.x - prevAxoX;
-    const dz = this.axoPos.z - prevAxoZ;
-    if (this.cameraMode === "room" && !this.camTransition && !this.tourActive && (Math.abs(dx) > 0.00001 || Math.abs(dz) > 0.00001)) {
-      this.camera.position.x += dx;
-      this.camera.position.z += dz;
-      this.controls.target.x += dx;
-      this.controls.target.z += dz;
+    // Strict 1:1 Follow Camera in Walk Mode (exact sync with axolotl on same frame — zero inertia!)
+    if (this.cameraMode === "room" && !this.camTransition && !this.tourActive) {
+      this.controls.target.set(this.axoPos.x, WALK_TARGET_Y, this.axoPos.z);
+      this.camera.position.copy(this.controls.target).add(this.savedWalkOffset);
+      this.camera.lookAt(this.controls.target);
     }
 
     // Detect room crossing automatically and notify UI so contextual buttons & active room pill update!

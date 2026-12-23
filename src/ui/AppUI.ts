@@ -718,7 +718,7 @@ export class AppUI {
             <button class="nav-btn ${s.cameraMode === "room" && s.activeRoom === r.id ? "active" : ""}" data-room="${r.id}">
               <span class="nav-icon-wrap">
                 ${renderIcon3D(r.icon, 36)}
-                ${r.isPreview ? '<span class="preview-lock-tag" title="Plánované odemknutí">🔒</span>' : ""}
+                ${r.isPreview && !s.previewUnlockDoors ? '<span class="preview-lock-tag" title="Plánované odemknutí">🔒</span>' : ""}
               </span>
               <span class="nav-label">${r.label}</span>
             </button>

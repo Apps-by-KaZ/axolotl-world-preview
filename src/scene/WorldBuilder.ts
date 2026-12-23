@@ -387,11 +387,14 @@ function buildExpansionDoor(
   plaque.userData.interact = id;
   leafPivot.add(plaque);
 
+  const padlockGroup = new THREE.Group();
   const lockBody = new THREE.Mesh(new RoundedBoxGeometry(0.16, 0.15, 0.055, 3, 0.02), brassMat);
   lockBody.position.set(0.68, 1.0, 0.072);
   const lockShackle = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.017, 8, 16, Math.PI), brassMat);
   lockShackle.position.set(0.68, 1.08, 0.072);
-  leafPivot.add(lockBody, lockShackle);
+  padlockGroup.add(lockBody, lockShackle);
+  doorGroup.userData.padlock = padlockGroup;
+  leafPivot.add(padlockGroup);
 
   doorGroup.add(leafPivot);
   return doorGroup;
@@ -656,6 +659,7 @@ export function buildWorld(): WorldRefs {
   const doorPool = buildExpansionDoor("door_pool", 0x38bdf8, "🏊", "#e0f2fe", "#7dd3fc");
   doorPool.position.set(2.45, 0.04, -4.92);
   root.add(doorPool);
+  cutawayWalls.push({ group: doorPool, ax: 1.75, az: -4.92, bx: 3.15, bz: -4.92, overviewScale: 1.0 });
 
   const doorGarden = buildExpansionDoor("door_garden", 0x4ade80, "🌻", "#dcfce7", "#86efac");
   doorGarden.position.set(4.92, 0.04, 2.45);

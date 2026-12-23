@@ -170,6 +170,7 @@ export class GameStore {
       return {
         ...def,
         ...parsed,
+        previewUnlockDoors: true,
         needs: { ...def.needs, ...(parsed.needs ?? {}) },
         equipped: { ...(parsed.equipped ?? def.equipped) },
         ownedItems: Array.isArray(parsed.ownedItems) ? parsed.ownedItems : def.ownedItems,
