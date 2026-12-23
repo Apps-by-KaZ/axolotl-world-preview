@@ -23,6 +23,7 @@ const scene = new SceneController(canvas, {
   onStepSound: () => audio.playStep(),
   onTourStep: (step) => ui?.setTourStep(step),
   onTourDismiss: () => ui?.dismissTourIfActive(),
+  onFridgeChange: (open) => ui?.setFridgeOpen(open),
   onRoomChanged: (room) => {
     if (store.get().activeRoom !== room) {
       store.setRoom(room);

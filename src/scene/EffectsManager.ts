@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
-export type FoodType = "worm" | "melon" | "banana";
+import { buildFood, type FoodKind } from "./FoodModels";
+export type FoodType = FoodKind;
 
 interface Particle {
   mesh: THREE.Object3D;
@@ -229,35 +230,9 @@ export class EffectsManager {
 
   spawnFlyingFood(type: FoodType, start: THREE.Vector3, target: THREE.Vector3, onArrive: () => void): void {
     const foodGroup = new THREE.Group();
-    if (type === "worm") {
-      const mat = new THREE.MeshStandardMaterial({ color: 0xfb7185, roughness: 0.45 });
-      for (let i = 0; i < 5; i++) {
-        const seg = new THREE.Mesh(new THREE.SphereGeometry(0.085 - Math.abs(i - 2) * 0.01, 10, 10), mat);
-        seg.position.set((i - 2) * 0.11, Math.sin(i * 1.3) * 0.06, 0);
-        foodGroup.add(seg);
-      }
-    } else if (type === "melon") {
-      const rind = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.28, 0.28, 0.08, 16, 1, false, 0, Math.PI),
-        new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.5 })
-      );
-      const flesh = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.23, 0.23, 0.09, 16, 1, false, 0, Math.PI),
-        new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.4 })
-      );
-      foodGroup.add(rind, flesh);
-      const seedMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
-      for (let i = 0; i < 3; i++) {
-        const seed = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 6), seedMat);
-        seed.position.set((i - 1) * 0.09, 0.05, 0.1);
-        foodGroup.add(seed);
-      }
-      foodGroup.rotation.x = Math.PI / 2;
-    } else {
-      const banMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35 });
-      const ban = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.075, 10, 18, Math.PI * 0.85), banMat);
-      foodGroup.add(ban);
-    }
+    const model = buildFood(type, true);
+    model.scale.setScalar(type === "spaghetti" ? 1.5 : 1.9);
+    foodGroup.add(model);
 
     foodGroup.position.copy(start);
     this.group.add(foodGroup);

@@ -14,6 +14,8 @@ import {
   makeWallpaperTexture,
   makeWoodPlankTextures
 } from "./ProceduralTextures";
+import { buildFood } from "./FoodModels";
+import { buildKitchenExtras, buildShop, buildShopArch, buildTeaSet } from "./KitchenShop";
 
 export type DoorId = "door_spa" | "door_wardrobe" | "door_pool" | "door_garden";
 
@@ -102,6 +104,13 @@ export const ROOM_META: Record<RoomId, RoomMeta> = {
     walkSpot: new THREE.Vector3(6.2, 0.04, 2.45),
     bounds: { minX: 5.55, maxX: 9.55, minZ: 0.55, maxZ: 4.3 },
     cameraOffset: new THREE.Vector3(9.1, 3.35, 6.25)
+  },
+  shop: {
+    id: "shop",
+    center: new THREE.Vector3(7.55, 0.55, -2.45),
+    walkSpot: new THREE.Vector3(6.55, 0.04, -1.45),
+    bounds: { minX: 5.55, maxX: 9.55, minZ: -4.3, maxZ: -0.6 },
+    cameraOffset: new THREE.Vector3(9.0, 3.3, 1.35)
   }
 };
 
@@ -434,7 +443,9 @@ export function buildWorld(): WorldRefs {
     { minX: -1.95, maxX: -0.55, minZ: -0.95, maxZ: 0.95 }, // Bath <-> Bed (wide open)
     { minX: 0.55, maxX: 1.95, minZ: -0.95, maxZ: 0.95 },  // Dining <-> Play (wide open)
     { minX: -5.85, maxX: -4.05, minZ: -3.15, maxZ: -1.75 }, // Bed <-> Wardrobe
-    { minX: 4.05, maxX: 5.85, minZ: 1.75, maxZ: 3.15 }    // Dining <-> Garden
+    { minX: 4.05, maxX: 5.85, minZ: 1.75, maxZ: 3.15 },   // Dining <-> Garden
+    { minX: 5.55, maxX: 9.55, minZ: -4.3, maxZ: -0.6 },   // Shop (Obchod)
+    { minX: 5.85, maxX: 7.15, minZ: -0.85, maxZ: 0.85 }   // Garden <-> Shop (wide open archway)
   ];
 
   const obstacles: ObstacleCollider[] = [
@@ -442,7 +453,8 @@ export function buildWorld(): WorldRefs {
     { kind: "box", minX: -4.65, maxX: -1.65, minZ: 0.35, maxZ: 2.38 },
     { kind: "circle", x: -1.23, z: 1.25, r: 0.62 },
     { kind: "circle", x: 2.65, z: 1.72, r: 1.18 },
-    { kind: "circle", x: 4.0, z: 0.8, r: 0.72 },
+    { kind: "circle", x: 4.1, z: 3.78, r: 0.42 },
+    { kind: "box", minX: 2.95, maxX: 4.6, minZ: 0.0, maxZ: 0.82 }, // stove counter + mini fridge
     { kind: "box", minX: -3.8, maxX: -1.0, minZ: -4.9, maxZ: -2.0 },
     { kind: "box", minX: -1.7, maxX: -0.35, minZ: -4.85, maxZ: -3.45 },
     { kind: "circle", x: 1.03, z: -3.5, r: 0.82 },
@@ -459,7 +471,13 @@ export function buildWorld(): WorldRefs {
     { kind: "box", minX: 1.65, maxX: 3.55, minZ: 3.3, maxZ: 4.25 },
     { kind: "box", minX: 0.25, maxX: 1.55, minZ: 1.5, maxZ: 2.35 },
     { kind: "box", minX: 6.25, maxX: 8.65, minZ: 2.65, maxZ: 4.65 },
-    { kind: "box", minX: 7.4, maxX: 9.85, minZ: 0.35, maxZ: 2.3 }
+    { kind: "box", minX: 7.4, maxX: 9.85, minZ: 0.35, maxZ: 2.3 },
+    // Shop furniture
+    { kind: "box", minX: 5.65, maxX: 7.45, minZ: -4.95, maxZ: -4.2 },
+    { kind: "box", minX: 7.65, maxX: 9.45, minZ: -4.35, maxZ: -3.4 },
+    { kind: "box", minX: 8.95, maxX: 9.6, minZ: -3.25, maxZ: -1.2 },
+    { kind: "circle", x: 7.3, z: -2.55, r: 0.55 },
+    { kind: "box", minX: 5.5, maxX: 6.25, minZ: -3.25, maxZ: -1.95 }
   ];
 
   // ========================================================
@@ -512,6 +530,7 @@ export function buildWorld(): WorldRefs {
   addIslandSlab(5.4, 5.3, -7.45, 2.45);
   addIslandSlab(5.3, 5.3, 2.45, -7.45);
   addIslandSlab(5.5, 5.3, 7.55, 2.45, 0x86c879);
+  addIslandSlab(5.5, 5.3, 7.55, -2.45);
 
   const cloudBaseMat = new THREE.MeshStandardMaterial({ color: 0xf4ece4, roughness: 0.92, transparent: true, opacity: 0.84 });
   const underClouds: [number, number, number, number][] = [
@@ -557,6 +576,7 @@ export function buildWorld(): WorldRefs {
   makeFloor(2.45, -7.4, 4.9, 4.95, new THREE.MeshStandardMaterial({ map: playWood.map, bumpMap: playWood.bumpMap, bumpScale: 0.015, roughness: 0.6, color: 0xffe9d6 }), "kumbal");
   makeFloor(5.95, 2.45, 2.05, 4.9, new THREE.MeshStandardMaterial({ map: terraceWood.map, bumpMap: terraceWood.bumpMap, bumpScale: 0.02, roughness: 0.6 }), "garden");
   makeFloor(8.5, 2.45, 3.1, 4.9, new THREE.MeshStandardMaterial({ color: 0x7bc96f, roughness: 0.88 }), "garden");
+  makeFloor(7.55, -2.45, 5.0, 4.9, new THREE.MeshStandardMaterial({ map: playWood.map, bumpMap: playWood.bumpMap, bumpScale: 0.015, roughness: 0.6, color: 0xfff1e6 }), "shop");
 
   // ========================================================
   // 4. SCULPTED ROUNDED WALLS WITH SOFT AO & 360° CUTAWAY
@@ -651,6 +671,9 @@ export function buildWorld(): WorldRefs {
   makeCutawayWall(4.95, 2.05, 0.22, 2.45, -9.85, starWallMat, 1.0);
   makeCutawayWall(0.22, 1.95, 4.95, 0.0, -7.4, starWallMat, 0.85);
   makeCutawayWall(0.22, 1.95, 4.95, 4.92, -7.4, starWallMat, 0.85);
+  // Shop (Obchod) walls: back + east (garden side stays wide open)
+  makeCutawayWall(5.05, 1.95, 0.22, 7.55, -4.92, dotWallMat, 1.0);
+  makeCutawayWall(0.22, 1.95, 4.95, 10.0, -2.45, dotWallMat, 0.85);
 
   // Soft rounded corner posts at main outer corners so walls join seamlessly!
   const cornerPosts: [number, number, number][] = [
@@ -697,6 +720,9 @@ export function buildWorld(): WorldRefs {
     door_garden: doorGarden
   };
   buildKumbalAndKitchenTv(root);
+  buildKitchenExtras(root);
+  buildShop(root);
+  buildShopArch(root, 6.5, 0.1);
 
 
   const brassMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.22, metalness: 0.82 });
@@ -907,54 +933,29 @@ export function buildWorld(): WorldRefs {
   plate.castShadow = true;
   tableGroup.add(plate);
 
-  // Cute curly pink worm (TubeGeometry)
-  const wormCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.18, 0.84, 0.14),
-    new THREE.Vector3(-0.10, 0.89, 0.06),
-    new THREE.Vector3(-0.02, 0.84, 0.15),
-    new THREE.Vector3(0.06, 0.88, 0.08)
-  ]);
-  const worm = new THREE.Mesh(
-    new THREE.TubeGeometry(wormCurve, 18, 0.035, 10, false),
-    new THREE.MeshStandardMaterial({ color: 0xfb7185, roughness: 0.3 })
-  );
-  tableGroup.add(worm);
-
-  // Cute curved banana (TubeGeometry)
-  const bananaCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0.08, 0.85, 0.24),
-    new THREE.Vector3(0.18, 0.88, 0.14),
-    new THREE.Vector3(0.20, 0.86, 0.02)
-  ]);
-  const banana = new THREE.Mesh(
-    new THREE.TubeGeometry(bananaCurve, 14, 0.038, 10, false),
-    new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.35 })
-  );
-  tableGroup.add(banana);
-
-  // Cute curved watermelon wedge
-  const melonShape = new THREE.Shape();
-  melonShape.absarc(0, 0, 0.18, 0, Math.PI, false);
-  melonShape.closePath();
-  const melonGeo = new THREE.ExtrudeGeometry(melonShape, {
-    depth: 0.045,
-    bevelEnabled: true,
-    bevelThickness: 0.015,
-    bevelSize: 0.015,
-    bevelSegments: 3
-  });
-  const melon = new THREE.Mesh(melonGeo, new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.32 }));
-  melon.position.set(-0.02, 0.85, -0.04);
-  melon.rotation.x = -0.5;
-  tableGroup.add(melon);
-
-  const melonRind = new THREE.Mesh(
-    new THREE.TorusGeometry(0.185, 0.024, 10, 18, Math.PI),
-    new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.45 })
-  );
-  melonRind.position.set(-0.02, 0.85, -0.02);
-  melonRind.rotation.x = -0.5;
-  tableGroup.add(melonRind);
+  // Realistic sculpted foods resting on the plate (plate inner surface y = 0.812)
+  const foodY = 0.812;
+  const tMelon = buildFood("melon");
+  tMelon.scale.setScalar(0.72);
+  tMelon.position.set(-0.05, foodY, 0.09);
+  tMelon.rotation.y = 0.35;
+  const tBanana = buildFood("banana");
+  tBanana.scale.setScalar(0.62);
+  tBanana.position.set(0.04, foodY, 0.27);
+  tBanana.rotation.y = -0.15;
+  const tWorm = buildFood("worm");
+  tWorm.scale.setScalar(0.6);
+  tWorm.position.set(0.1, foodY, -0.07);
+  tWorm.rotation.y = 0.6;
+  for (const fm of [tMelon, tBanana, tWorm]) {
+    fm.traverse((o) => { o.userData.interact = "table"; });
+    tableGroup.add(fm);
+  }
+  // Tea set: teapot, sugar bowl and two cups, sitting on the cloth (top y = 0.798)
+  const teaSet = buildTeaSet();
+  teaSet.position.y = 0.798;
+  teaSet.traverse((o) => { o.userData.interact = "table"; });
+  tableGroup.add(teaSet);
 
   // Cushioned rounded wooden chair with curved arched wooden backrest!
   const chairGroup = new THREE.Group();
@@ -986,14 +987,20 @@ export function buildWorld(): WorldRefs {
       chairGroup.add(leg);
     }
   }
-  diningGroup.add(tableGroup, chairGroup);
+  chairGroup.traverse((o) => { o.userData.interact = "chair_north"; });
+  // Second chair facing the first one across the table
+  const chairSouth = chairGroup.clone();
+  chairSouth.position.set(0.15, 0.04, 0.16);
+  chairSouth.rotation.y = Math.PI;
+  chairSouth.traverse((o) => { o.userData.interact = "chair_south"; });
+  diningGroup.add(tableGroup, chairGroup, chairSouth);
 
   const diningPlant = buildPottedPlant(0xfb7185);
-  diningPlant.position.set(1.55, 0.04, -1.65);
+  diningPlant.position.set(1.65, 0.04, 1.33);
   diningGroup.add(diningPlant);
 
   const diningArt = buildFramedArt("sun");
-  diningArt.position.set(-0.65, 1.26, 0.145);
+  diningArt.position.set(-0.95, 1.3, 0.145);
   diningDividerWall.add(diningArt);
 
   // ========================================================
@@ -1742,6 +1749,7 @@ export function buildWorld(): WorldRefs {
     const pBack = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.58, 6, 10), fenceMat);
     pBack.position.set(px, 0.34, -2.35);
     pBack.castShadow = true;
+    pBack.visible = i < 1 || i > 4; // wide archway gap to the Shop
     const pFront = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.58, 6, 10), fenceMat);
     pFront.position.set(px, 0.34, 2.35);
     pFront.castShadow = true;
@@ -1755,9 +1763,13 @@ export function buildWorld(): WorldRefs {
     gardenGroup.add(pRight);
   }
   for (const ry of [0.22, 0.50]) {
-    const rBack = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 4.7, 6, 10), fenceMat);
+    const rBack = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 2.72, 6, 10), fenceMat);
     rBack.rotation.z = Math.PI / 2;
-    rBack.position.set(0.1, ry, -2.35);
+    rBack.position.set(1.09, ry, -2.35);
+    const rBackL = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.4, 6, 10), fenceMat);
+    rBackL.rotation.z = Math.PI / 2;
+    rBackL.position.set(-2.04, ry, -2.35);
+    gardenGroup.add(rBackL);
     const rFront = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 4.7, 6, 10), fenceMat);
     rFront.rotation.z = Math.PI / 2;
     rFront.position.set(0.1, ry, 2.35);
@@ -2104,10 +2116,9 @@ export function buildWorld(): WorldRefs {
   gardenGroup.add(meadowBase);
 
   const hills: [number, number, number, number, number, number][] = [
-    [4.6, -0.15, -3.2, 3.2, 1.35, 2.8],
+    [5.9, -0.15, -3.2, 3.2, 1.35, 2.8],
     [5.4, -0.15, 0.8, 2.9, 1.15, 3.1],
     [3.8, -0.15, 4.1, 3.0, 0.95, 2.2],
-    [0.2, -0.15, -4.4, 3.4, 1.25, 2.2],
     [-1.4, -0.15, 4.4, 2.6, 0.85, 1.9]
   ];
   hills.forEach(([hx, hy, hz, rx, ry, rz], i) => {
@@ -2124,8 +2135,7 @@ export function buildWorld(): WorldRefs {
 
   // 7 Lush Sculpted 3D Trees framing the garden & rolling hills!
   const treeSpecs: [number, number, "oak" | "blossom" | "apple" | "cypress", number][] = [
-    [2.95, -2.95, "oak", 1.15],
-    [-1.05, -3.15, "blossom", 1.05],
+    [3.6, -3.4, "oak", 1.15],
     [3.35, 1.45, "apple", 1.02],
     [4.65, -1.05, "cypress", 1.18],
     [3.85, 3.15, "oak", 0.98],
@@ -2175,7 +2185,8 @@ export function buildWorld(): WorldRefs {
 
   // Cozy Wooden Garden Bench inside back-left garden edge
   const benchGroup = new THREE.Group();
-  benchGroup.position.set(-0.65, 0.04, -1.85);
+  benchGroup.position.set(-1.6, 0.04, -5.05); // moved inside the Shop by the west wall
+  benchGroup.rotation.y = Math.PI / 2;
   const benchWood = new THREE.MeshStandardMaterial({ color: 0xc98a55, roughness: 0.62 });
   const benchSeat = new THREE.Mesh(new RoundedBoxGeometry(1.18, 0.09, 0.44, 1, 0.03), benchWood);
   benchSeat.position.y = 0.40;
@@ -2192,12 +2203,12 @@ export function buildWorld(): WorldRefs {
   }
   benchGroup.add(benchSeat, benchBack);
   gardenGroup.add(benchGroup);
-  addContactShadow(gardenGroup, -0.65, -1.85, 1.35, 0.65, shadowTex);
+  addContactShadow(gardenGroup, -1.6, -5.05, 0.65, 1.35, shadowTex);
 
   // Rich 3D Multi-Petal Flower Beds (stems + 5 sculpted petals + sunny centers!)
   const richFlowers: [number, number, number][] = [
     [1.85, -1.95, 0xf472b6], [2.15, -1.75, 0xfacc15], [1.95, 1.55, 0x60a5fa],
-    [2.10, 1.10, 0xc084fc], [-1.35, -1.85, 0xfb7185], [0.45, -2.05, 0xfde047],
+    [2.10, 1.10, 0xc084fc], [0.45, -2.05, 0xfde047],
     [3.15, 0.55, 0xf472b6], [2.95, -1.55, 0x60a5fa], [0.65, 2.75, 0xfb7185]
   ];
   const stemMatG = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.7 });
@@ -2222,7 +2233,7 @@ export function buildWorld(): WorldRefs {
   }
 
   // Extra winding stepping stones leading toward the garden bench & slide
-  const extraStones: [number, number][] = [[-1.05, -0.45], [-0.85, -1.05], [0.35, -0.55]];
+  const extraStones: [number, number][] = [[0.35, -0.55]];
   for (const [sx, sz] of extraStones) {
     const st = new THREE.Mesh(
       new THREE.CylinderGeometry(0.22, 0.25, 0.05, 18),

@@ -26,7 +26,13 @@ export type Icon3DKey =
   | "sandbox"
   | "slide"
   | "dressup"
-  | "twirl";
+  | "twirl"
+  | "spaghetti"
+  | "pastry"
+  | "fridge"
+  | "cook"
+  | "sit"
+  | "shop";
 
 interface IconTheme {
   g1: string;
@@ -36,6 +42,42 @@ interface IconTheme {
 }
 
 const THEMES: Record<Icon3DKey, IconTheme> = {
+  spaghetti: {
+    g1: "#fde68a",
+    g2: "#d97706",
+    rim: "#fef3c7",
+    innerSvg: '<ellipse cx="32" cy="42" rx="22" ry="7" fill="#ffffff"/><path d="M14 40 C16 26 48 26 50 40 Z" fill="#f6d77a" stroke="#ffffff" stroke-width="2"/><path d="M18 38 C24 32 30 40 36 33 C40 30 44 36 46 38" fill="none" stroke="#eab308" stroke-width="1.6"/><ellipse cx="32" cy="30" rx="9" ry="4" fill="#dc2626"/><circle cx="29" cy="28" r="3" fill="#8b4a2b"/><circle cx="35.5" cy="28.5" r="3" fill="#8b4a2b"/><ellipse cx="33" cy="25" rx="3" ry="1.3" fill="#22c55e"/>'
+  },
+  pastry: {
+    g1: "#fbcfe8",
+    g2: "#db2777",
+    rim: "#fce7f3",
+    innerSvg: '<ellipse cx="32" cy="36" rx="19" ry="13" fill="#e2a85c" stroke="#ffffff" stroke-width="2.2"/><ellipse cx="32" cy="34.5" rx="11" ry="7" fill="#7e22ce"/><circle cx="18" cy="33" r="1.6" fill="#fff7e0"/><circle cx="46" cy="33" r="1.6" fill="#fff7e0"/><circle cx="25" cy="45" r="1.6" fill="#fff7e0"/><circle cx="39" cy="45" r="1.6" fill="#fff7e0"/><circle cx="32" cy="24" r="1.6" fill="#fff7e0"/>'
+  },
+  fridge: {
+    g1: "#bfdbfe",
+    g2: "#2563eb",
+    rim: "#dbeafe",
+    innerSvg: '<rect x="19" y="14" width="26" height="38" rx="6" fill="#93c5fd" stroke="#ffffff" stroke-width="2.2"/><line x1="19" y1="29" x2="45" y2="29" stroke="#ffffff" stroke-width="2"/><rect x="39" y="18" width="2.6" height="8" rx="1.3" fill="#facc15"/><rect x="39" y="33" width="2.6" height="11" rx="1.3" fill="#facc15"/><path d="M27 21 c-2-2-5 0-3 2.5 l3 2.5 3-2.5 c2-2.5-1-4.5-3-2.5z" fill="#f472b6"/>'
+  },
+  cook: {
+    g1: "#a7f3d0",
+    g2: "#059669",
+    rim: "#d1fae5",
+    innerSvg: '<path d="M20 22 c-2-4 2-6 0-10 M30 22 c-2-4 2-6 0-10 M40 22 c-2-4 2-6 0-10" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/><path d="M14 28 H50 V40 C50 46 46 50 40 50 H24 C18 50 14 46 14 40 Z" fill="#f9a8d4" stroke="#ffffff" stroke-width="2.2"/><rect x="10" y="26" width="44" height="5" rx="2.5" fill="#fbcfe8"/>'
+  },
+  sit: {
+    g1: "#fde68a",
+    g2: "#b45309",
+    rim: "#fef3c7",
+    innerSvg: '<path d="M20 14 C20 10 40 10 40 14 V32 H20 Z" fill="none" stroke="#ffffff" stroke-width="3"/><rect x="16" y="31" width="30" height="7" rx="3.5" fill="#f9a8d4" stroke="#ffffff" stroke-width="2"/><line x1="20" y1="38" x2="19" y2="52" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/><line x1="42" y1="38" x2="43" y2="52" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/><path d="M47 22 h7 v4 a3.5 3.5 0 0 1-7 0z" fill="#ffffff"/>'
+  },
+  shop: {
+    g1: "#f9a8d4",
+    g2: "#9d174d",
+    rim: "#fce7f3",
+    innerSvg: '<path d="M18 24 H46 L44 50 H20 Z" fill="#fde68a" stroke="#ffffff" stroke-width="2.4" stroke-linejoin="round"/><path d="M25 26 V20 C25 12 39 12 39 20 V26" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/><path d="M32 42 c-4-3-6-6-3-8 2-1 3 1 3 1 s1-2 3-1 c3 2 1 5-3 8z" fill="#f472b6"/>'
+  },
   bathroom: {
     g1: "#67e8f9",
     g2: "#0284c7",
@@ -106,19 +148,19 @@ const THEMES: Record<Icon3DKey, IconTheme> = {
     g1: "#fda4af",
     g2: "#e11d48",
     rim: "#ffe4e6",
-    innerSvg: '<path d="M16 42 C18 28 28 28 32 36 C36 44 46 38 47 24" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round"/><path d="M16 42 C18 28 28 28 32 36 C36 44 46 38 47 24" fill="none" stroke="#fb7185" stroke-width="5.5" stroke-linecap="round"/><circle cx="46" cy="23" r="1.5" fill="#1e293b"/>'
+    innerSvg: '<path d="M12 42 C18 34 24 46 31 38 C37 31 43 42 50 32" fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/><path d="M12 42 C18 34 24 46 31 38 C37 31 43 42 50 32" fill="none" stroke="#f4a5a0" stroke-width="7.5" stroke-linecap="round"/><path d="M12 42 C18 34 24 46 31 38 C37 31 43 42 50 32" fill="none" stroke="#e58a8f" stroke-width="7.5" stroke-dasharray="1.2 3.2"/><circle cx="48.5" cy="30.5" r="1.4" fill="#1f2937"/><circle cx="51.5" cy="31.5" r="1.4" fill="#1f2937"/>'
   },
   melon: {
     g1: "#4ade80",
     g2: "#16a34a",
     rim: "#dcfce7",
-    innerSvg: '<path d="M13 31 A19 19 0 0 0 51 31 Z" fill="#15803d" stroke="#ffffff" stroke-width="2"/><path d="M17 31 A15 15 0 0 0 47 31 Z" fill="#f43f5e"/><circle cx="27" cy="36" r="1.8" fill="#1e293b"/><circle cx="32" cy="39" r="1.8" fill="#1e293b"/><circle cx="37" cy="36" r="1.8" fill="#1e293b"/>'
+    innerSvg: '<path d="M32 50 L12 22 A26 26 0 0 1 52 22 Z" fill="#166534" stroke="#ffffff" stroke-width="2.2" stroke-linejoin="round"/><path d="M32 47 L14.6 23.2 A23 23 0 0 1 49.4 23.2 Z" fill="#f8fafc"/><path d="M32 45 L16.4 24.4 A21 21 0 0 1 47.6 24.4 Z" fill="#f43f5e"/><ellipse cx="26" cy="29" rx="1.3" ry="2.1" fill="#111827"/><ellipse cx="32" cy="27" rx="1.3" ry="2.1" fill="#111827"/><ellipse cx="38" cy="29" rx="1.3" ry="2.1" fill="#111827"/><ellipse cx="29" cy="35" rx="1.3" ry="2.1" fill="#111827"/><ellipse cx="35" cy="35" rx="1.3" ry="2.1" fill="#111827"/>'
   },
   banana: {
     g1: "#fef08a",
     g2: "#ca8a04",
     rim: "#fef9c3",
-    innerSvg: '<path d="M18 42 C24 46 42 40 46 20 C41 28 30 34 18 35 Z" fill="#fde047" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round"/>'
+    innerSvg: '<path d="M14 30 C16 44 34 50 48 40 C50 38 50 36 48 36 C36 42 22 40 18 28 Z" fill="#f7d548" stroke="#ffffff" stroke-width="2.4" stroke-linejoin="round"/><path d="M19 32 C24 40 36 43 46 38" fill="none" stroke="#e5b92e" stroke-width="1.6"/><path d="M14.5 30 L13 25 L17 26.5 Z" fill="#7c5a2a"/><circle cx="48.5" cy="37.5" r="1.6" fill="#3f2d1a"/>'
   },
   night: {
     g1: "#818cf8",

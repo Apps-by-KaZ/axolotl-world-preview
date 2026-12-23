@@ -12,6 +12,17 @@ import {
   updateMirror
 } from "./WorldBuilder";
 import { addSoftContours } from "./Contours";
+import {
+  CHAIR_SEATS,
+  FRIDGE_AXO_SPOT,
+  FRIDGE_VIEW,
+  SHOP_SPOTS,
+  STOVE_AXO_SPOT,
+  isFridgeOpen,
+  setFridgeOpen,
+  startCooking,
+  updateKitchen
+} from "./KitchenShop";
 import { ScreenSpaceOutlinePass } from "./OutlinePass";
 import { EffectsManager, type FoodType } from "./EffectsManager";
 
@@ -23,6 +34,7 @@ export interface SceneCallbacks {
   onTourStep: (stepIndex: number | null) => void;
   onTourDismiss?: () => void;
   onRoomChanged?: (room: RoomId) => void;
+  onFridgeChange?: (open: boolean) => void;
 }
 
 interface TourStop {
@@ -52,7 +64,7 @@ interface SlideAnim {
 export const MAP_CAM_POS = new THREE.Vector3(0.1, 15.8, 13.8);
 export const MAP_CAM_TARGET = new THREE.Vector3(0.0, 0.35, 0.25);
 const WALK_TARGET_Y = 0.62;
-const DEFAULT_WALK_OFFSET = new THREE.Vector3(0.22, 1.55, 4.15);
+const DEFAULT_WALK_OFFSET = new THREE.Vector3(0, 1.55, 4.15);
 const OVERVIEW_CAM = MAP_CAM_POS;
 const OVERVIEW_TARGET = MAP_CAM_TARGET;
 
@@ -101,13 +113,18 @@ const ROOM_EDGES: Record<RoomId, { to: RoomId; via: THREE.Vector3 }[]> = {
   kumbal: [{ to: "playroom", via: new THREE.Vector3(2.45, 0.04, -4.92) }],
   wardrobe: [{ to: "bedroom", via: new THREE.Vector3(-4.92, 0.04, -2.45) }],
   pool: [{ to: "bathroom", via: new THREE.Vector3(-4.92, 0.04, 2.45) }],
-  garden: [{ to: "dining", via: new THREE.Vector3(4.92, 0.04, 2.45) }]
+  garden: [
+    { to: "dining", via: new THREE.Vector3(4.92, 0.04, 2.45) },
+    { to: "shop", via: new THREE.Vector3(6.5, 0.04, 0.1) }
+  ],
+  shop: [{ to: "garden", via: new THREE.Vector3(6.5, 0.04, 0.1) }]
 };
 
 function detectRoomAt(pos: THREE.Vector3): RoomId {
   if (pos.z < -4.92 && pos.x > -0.2) return "kumbal";
   if (pos.x < -4.92 && pos.z >= 0) return "pool";
   if (pos.x < -4.92) return "wardrobe";
+  if (pos.x > 4.92 && pos.z < 0.1) return "shop";
   if (pos.x > 4.92) return "garden";
   if (pos.x < 0 && pos.z >= 0) return "bathroom";
   if (pos.x >= 0 && pos.z >= 0) return "dining";
@@ -202,6 +219,7 @@ export class SceneController {
   private swimAngle = 0;
   private swimRippleTimer = 0;
   private stepSoundTimer = 0;
+  private inspectView: { pos: THREE.Vector3; target: THREE.Vector3 } | null = null;
   private inSpecialSpot = false; // true when in tub, on bed, in pool, in sandbox, or on slide
 
   // Day/Night smooth blend
@@ -337,7 +355,7 @@ export class SceneController {
     this.axolotl.root.position.copy(this.axoPos);
     addSoftContours(this.axolotl.root);
     this.scene.add(this.axolotl.root);
-    (window as unknown as Record<string, unknown>).__axoTest = { axolotl: this.axolotl, focusRoom: this.focusRoom.bind(this) };
+    (window as unknown as Record<string, unknown>).__axoTest = { axolotl: this.axolotl, focusRoom: this.focusRoom.bind(this), scene: this };
 
     this.effects = new EffectsManager();
     this.scene.add(this.effects.group);
@@ -459,7 +477,7 @@ export class SceneController {
   }
 
   getProjectedMapRoomPositions(): { id: RoomId; x: number; y: number; visible: boolean }[] {
-    const rooms: RoomId[] = ["bathroom", "dining", "bedroom", "playroom", "wardrobe", "pool", "kumbal", "garden"];
+    const rooms: RoomId[] = ["bathroom", "dining", "bedroom", "playroom", "wardrobe", "pool", "kumbal", "garden", "shop"];
     const w = window.innerWidth;
     const h = window.innerHeight;
     this.camera.updateMatrixWorld();
@@ -734,15 +752,87 @@ export class SceneController {
         this.effects.spawnBurst(this.axoPos, 0xfde047, 10);
       });
     };
-    if (this.axoPos.distanceTo(this.world.diningSpot) < 0.35) {
-      eatNow();
+    this.closeFridge();
+    this.performSit("south", eatNow);
+  }
+
+  /** Walk to a dining chair, hop up and sit facing the table. */
+  performSit(which: "north" | "south", then?: () => void): void {
+    const c = CHAIR_SEATS[which];
+    const sitNow = () => {
+      this.inSpecialSpot = true;
+      this.axolotl.root.rotation.y = c.yaw;
+      this.axolotl.triggerMood("happy", 1.2);
+      then?.();
+    };
+    if (this.inSpecialSpot && this.axoPos.distanceTo(c.seat) < 0.2) {
+      sitNow();
       return;
     }
     this.exitSpecialSpot(() => {
       const path = buildRoomPath(detectRoomAt(this.axoPos), "dining");
-      path[path.length - 1] = this.world.diningSpot.clone();
+      path[path.length - 1] = c.approach.clone();
       this.walkQueue = path;
-      this.onWalkComplete = eatNow;
+      this.onWalkComplete = () => {
+        this.activeHop = { start: this.axoPos.clone(), end: c.seat.clone(), height: 0.45, t: 0, duration: 0.45, onLand: sitNow };
+      };
+    });
+  }
+
+  /** Open the mini fridge: the door swings open and the camera frames the lit shelves straight on. */
+  openFridge(): void {
+    this.exitSpecialSpot(() => {
+      const path = buildRoomPath(detectRoomAt(this.axoPos), "dining");
+      path[path.length - 1] = FRIDGE_AXO_SPOT.clone();
+      this.walkQueue = path;
+      this.onWalkComplete = () => {
+        this.axolotl.root.rotation.y = Math.atan2(4.22 - this.axoPos.x, 0.44 - this.axoPos.z);
+      };
+    });
+    setFridgeOpen(true);
+    // Keep the swung-open garden door leaf out of the straight-on fridge view
+    this.world.doors.door_garden.visible = false;
+    if (this.cameraMode === "room") this.inspectView = { pos: FRIDGE_VIEW.pos.clone(), target: FRIDGE_VIEW.target.clone() };
+    this.callbacks.onFridgeChange?.(true);
+  }
+
+  closeFridge(): void {
+    const was = isFridgeOpen() || this.inspectView !== null;
+    setFridgeOpen(false);
+    this.inspectView = null;
+    this.world.doors.door_garden.visible = true;
+    if (was) this.callbacks.onFridgeChange?.(false);
+  }
+
+  /** Cook at the stove: walk up, burners glow and the pot steams happily. */
+  performCook(): void {
+    this.closeFridge();
+    this.exitSpecialSpot(() => {
+      const path = buildRoomPath(detectRoomAt(this.axoPos), "dining");
+      path[path.length - 1] = STOVE_AXO_SPOT.clone();
+      this.walkQueue = path;
+      this.onWalkComplete = () => {
+        this.axolotl.root.rotation.y = Math.PI;
+        startCooking();
+        this.axolotl.triggerMood("happy", 2.2);
+        this.effects.spawnBurst(new THREE.Vector3(3.22, 1.2, 0.42), 0xffffff, 10);
+      };
+    });
+  }
+
+  /** Browse the shop: walk to a display and admire / pick up a free cute item. */
+  performShop(kind: keyof typeof SHOP_SPOTS): void {
+    const sp = SHOP_SPOTS[kind];
+    this.exitSpecialSpot(() => {
+      const path = buildRoomPath(detectRoomAt(this.axoPos), "shop");
+      path[path.length - 1] = sp.spot.clone();
+      this.walkQueue = path;
+      this.onWalkComplete = () => {
+        this.axolotl.root.rotation.y = sp.yaw;
+        this.axolotl.triggerMood(kind === "outfits" ? "twirl" : "happy", 2.0);
+        this.effects.spawnHearts(this.axoPos, 5);
+        this.effects.spawnBurst(this.axoPos.clone().add(new THREE.Vector3(0, 0.8, 0)), kind === "snacks" ? 0xf9a8d4 : 0xfde047, 12);
+      };
     });
   }
 
@@ -1302,6 +1392,10 @@ export class SceneController {
       }
       this.controls.target.copy(MAP_CAM_TARGET);
       this.camera.lookAt(MAP_CAM_TARGET);
+    } else if (this.inspectView) {
+      this.controls.target.copy(this.inspectView.target);
+      this.camera.position.copy(this.inspectView.pos);
+      this.camera.lookAt(this.controls.target);
     } else {
       // Strictly lock 1:1 to axolotl at friend-level front offset (ZERO inertia, ZERO drift!)
       this.controls.target.set(this.axoPos.x, WALK_TARGET_Y, this.axoPos.z);
@@ -1335,6 +1429,7 @@ export class SceneController {
     this.world.cloudsGroup.rotation.y = elapsed * 0.018;
 
     updateMirror(this.axoPos, dt);
+    updateKitchen(dt, elapsed);
     // Gentle animated water surfaces & floating pool toys!
     this.world.waterMesh.position.y = 0.785 + Math.sin(elapsed * 2.8) * 0.014;
     this.world.poolWaterMesh.position.y = 0.16 + Math.sin(elapsed * 2.4) * 0.016;
@@ -1464,6 +1559,7 @@ export class SceneController {
         this.effects.spawnWaterRipple(this.axoPos, 0.25, 0xe0f2fe, 2.2);
       }
     } else if (inputMag > 0.08 && this.currentStage > 0 && !this.tourActive) {
+      if (this.inspectView || isFridgeOpen()) this.closeFridge();
       if (this.inSpecialSpot) {
         this.exitSpecialSpot(() => {});
       } else {
@@ -1485,6 +1581,12 @@ export class SceneController {
           .addScaledVector(camRight, nx)
           .addScaledVector(camForward, -nz);
         if (moveDir.lengthSq() > 0.0001) moveDir.normalize();
+        // Snap to clean straight directions (up/down/left/right) when the push is close to one
+        {
+          const ang = Math.atan2(moveDir.x, moveDir.z);
+          const q = Math.round(ang / (Math.PI / 2)) * (Math.PI / 2);
+          if (Math.abs(ang - q) < 0.42) moveDir.set(Math.sin(q), 0, Math.cos(q));
+        }
 
         const speed = 5.0 * clampedMag;
         const candidate = this._candidate.set(
@@ -1504,11 +1606,8 @@ export class SceneController {
         this.axoPos.copy(resolved);
         this.axolotl.root.position.copy(this.axoPos);
 
-        const targetYaw = Math.atan2(moveDir.x, moveDir.z);
-        let deltaYaw = targetYaw - this.axolotl.root.rotation.y;
-        while (deltaYaw > Math.PI) deltaYaw -= Math.PI * 2;
-        while (deltaYaw < -Math.PI) deltaYaw += Math.PI * 2;
-        this.axolotl.root.rotation.y += deltaYaw * Math.min(1, dt * 12);
+        // Face exactly the walking direction (zero turning lag, clean straight facing)
+        this.axolotl.root.rotation.y = Math.atan2(moveDir.x, moveDir.z);
 
         this.stepSoundTimer -= dt;
         if (this.stepSoundTimer <= 0) {
@@ -1565,7 +1664,11 @@ export class SceneController {
       this.shadowDirty = true;
     }
     // Strict 1:1 Follow Camera in Walk Mode (exact sync with axolotl on same frame — zero inertia!)
-    if (this.cameraMode === "room" && !this.camTransition && !this.tourActive) {
+    if (this.cameraMode === "room" && !this.camTransition && !this.tourActive && this.inspectView) {
+      this.controls.target.copy(this.inspectView.target);
+      this.camera.position.copy(this.inspectView.pos);
+      this.camera.lookAt(this.controls.target);
+    } else if (this.cameraMode === "room" && !this.camTransition && !this.tourActive) {
       this.controls.target.set(this.axoPos.x, WALK_TARGET_Y, this.axoPos.z);
       this.camera.position.copy(this.controls.target).add(this.savedWalkOffset);
       this.camera.lookAt(this.controls.target);

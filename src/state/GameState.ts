@@ -8,7 +8,8 @@ export type RoomId =
   | "wardrobe"
   | "pool"
   | "kumbal"
-  | "garden";
+  | "garden"
+  | "shop";
 
 export type TimeOfDay = "day" | "night";
 export type CameraMode = "overview" | "room";

@@ -23,7 +23,7 @@ type ModalKind = null | "wardrobe" | "school" | "photo" | "parentGate" | "parent
 type WardrobeTab = "color" | "casual" | "wedding" | "halloween" | "accessories";
 type ActiveMinigame = null | "bubbles" | "singing";
 
-const PREVIEW_ROOMS: Set<RoomId> = new Set(["wardrobe", "pool", "garden"]);
+const PREVIEW_ROOMS: Set<RoomId> = new Set(["wardrobe", "pool", "garden", "shop"]);
 
 export class AppUI {
   private root: HTMLElement;
@@ -32,6 +32,13 @@ export class AppUI {
   private audio: AudioManager;
 
   private modal: ModalKind = null;
+  private fridgeOpen = false;
+
+  setFridgeOpen(open: boolean): void {
+    if (this.fridgeOpen === open) return;
+    this.fridgeOpen = open;
+    this.render();
+  }
   private coloringModal = new ColoringModal();
   private retroGameModal = new RetroGameModal();
   private wardrobeTab: WardrobeTab = "casual";
@@ -184,7 +191,7 @@ export class AppUI {
     const s = this.store.get();
     const tr = t(s.lang);
     if (PREVIEW_ROOMS.has(room) && !s.previewUnlockDoors) {
-      const doorMap: Record<string, DoorId> = { wardrobe: "door_wardrobe", pool: "door_pool", garden: "door_garden" };
+      const doorMap: Record<string, DoorId> = { wardrobe: "door_wardrobe", pool: "door_pool", garden: "door_garden", shop: "door_garden" };
       const d = doorMap[room];
       if (d) {
         this.scene.triggerDoorKnock(d);
@@ -258,6 +265,47 @@ export class AppUI {
       this.audio.playPop();
       this.store.addReward(2, 1, { happiness: 6 });
       this.showToast(s.lang === "en" ? "We can see each other in the mirror! 💖✨" : "Vidíme se spolu v zrcadle! 💖✨");
+      return;
+    }
+    if (tag === "shop_arch") {
+      this.enterRoom("shop");
+      this.showToast(tr.speech.shopWelcome);
+      return;
+    }
+    if (tag === "fridge") {
+      this.audio.playPop();
+      if (this.fridgeOpen) this.scene.closeFridge();
+      else {
+        this.scene.openFridge();
+        this.showToast(tr.speech.fridgeOpen, 2600);
+      }
+      return;
+    }
+    if (tag === "fridge_spaghetti" || tag === "fridge_pastry") {
+      this.doAction(tag === "fridge_spaghetti" ? "spaghetti" : "pastry");
+      return;
+    }
+    if (tag === "stove") {
+      this.audio.playPop();
+      this.scene.performCook();
+      this.store.addReward(4, 2, { happiness: 6 });
+      this.showToast(tr.speech.cook);
+      return;
+    }
+    if (tag === "chair_north" || tag === "chair_south") {
+      this.audio.playPop();
+      this.scene.performSit(tag === "chair_north" ? "north" : "south");
+      this.store.addReward(2, 1, { happiness: 4 });
+      this.showToast(tr.speech.sit);
+      return;
+    }
+    if (tag === "shop_snacks" || tag === "shop_outfits" || tag === "shop_toys" || tag === "shop_counter") {
+      const kind = tag.slice(5) as "snacks" | "outfits" | "toys" | "counter";
+      this.audio.playPop();
+      this.scene.performShop(kind);
+      this.store.addReward(3, 1, { happiness: 7, ...(kind === "snacks" || kind === "counter" ? { hunger: 6 } : {}) });
+      const msg = { snacks: tr.speech.shopSnacks, outfits: tr.speech.shopOutfits, toys: tr.speech.shopToys, counter: tr.speech.shopCounter }[kind];
+      this.showToast(msg);
       return;
     }
     if (tag === "kitchen_tv") {
@@ -359,7 +407,15 @@ export class AppUI {
   }
 
   private doAction(action: string): void {
-    if (action.startsWith("kumbal_") || action === "kitchen_tv") {
+    if (action.startsWith("kumbal_") || action.startsWith("shop_") || ["kitchen_tv", "fridge", "stove", "chair_north"].includes(action)) {
+      this.handleObjectInteract(action);
+      return;
+    }
+    if (action === "close_fridge") {
+      this.scene.closeFridge();
+      return;
+    }
+    if (false) {
       this.handleObjectInteract(action);
       return;
     }
@@ -381,9 +437,9 @@ export class AppUI {
       this.audio.playVoice("bath_shower");
       evolved = this.store.addReward(6, 3, { cleanliness: 22, happiness: 5 }).evolvedTo;
       this.showToast(tr.speech.shower);
-    } else if (action === "worm" || action === "melon" || action === "banana") {
+    } else if (action === "worm" || action === "melon" || action === "banana" || action === "spaghetti" || action === "pastry") {
       this.scene.performFeed(action as FoodType);
-      this.audio.playVoice(`eat_${action}` as "eat_worm" | "eat_melon" | "eat_banana");
+      this.audio.playVoice((action === "spaghetti" || action === "pastry" ? "eat_banana" : `eat_${action}`) as "eat_worm" | "eat_melon" | "eat_banana");
       evolved = this.store.addReward(7, 3, { hunger: 22, happiness: 6 }).evolvedTo;
       this.showToast(tr.speech[action]);
     } else if (action === "night") {
@@ -500,11 +556,26 @@ export class AppUI {
         { key: "soap", icon: "soap", label: tr.actions.soap },
         { key: "shower", icon: "shower", label: tr.actions.shower }
       ],
-      dining: [
-        { key: "worm", icon: "worm", label: tr.actions.worm },
-        { key: "melon", icon: "melon", label: tr.actions.melon },
-        { key: "banana", icon: "banana", label: tr.actions.banana },
-        { key: "kitchen_tv", icon: "night", label: s.lang === "en" ? "TV" : "Televize" }
+      dining: this.fridgeOpen
+        ? [
+            { key: "spaghetti", icon: "spaghetti", label: tr.actions.spaghetti },
+            { key: "pastry", icon: "pastry", label: tr.actions.pastry },
+            { key: "close_fridge", icon: "fridge", label: tr.actions.closeFridge }
+          ]
+        : [
+            { key: "worm", icon: "worm", label: tr.actions.worm },
+            { key: "melon", icon: "melon", label: tr.actions.melon },
+            { key: "banana", icon: "banana", label: tr.actions.banana },
+            { key: "fridge", icon: "fridge", label: tr.actions.fridge },
+            { key: "stove", icon: "cook", label: tr.actions.cook },
+            { key: "chair_north", icon: "sit", label: tr.actions.sit },
+            { key: "kitchen_tv", icon: "night", label: s.lang === "en" ? "TV" : "Televize" }
+          ],
+      shop: [
+        { key: "shop_snacks", icon: "pastry", label: tr.actions.snacks },
+        { key: "shop_outfits", icon: "dressup", label: tr.actions.outfits },
+        { key: "shop_toys", icon: "plushie", label: tr.actions.toys },
+        { key: "shop_counter", icon: "shop", label: tr.actions.counter }
       ],
       bedroom: [
         { key: "night", icon: "night", label: tr.actions.night },
@@ -797,7 +868,8 @@ export class AppUI {
       { id: "wardrobe", icon: "wardrobe", label: tr.rooms.wardrobe, isPreview: true },
       { id: "pool", icon: "pool", label: tr.rooms.pool, isPreview: true },
       { id: "kumbal", icon: "kumbal", label: tr.rooms.kumbal, isPreview: true },
-      { id: "garden", icon: "garden", label: tr.rooms.garden, isPreview: true }
+      { id: "garden", icon: "garden", label: tr.rooms.garden, isPreview: true },
+      { id: "shop", icon: "shop", label: tr.rooms.shop, isPreview: true }
     ];
 
     this.root.innerHTML = `
@@ -1131,7 +1203,8 @@ export class AppUI {
       wardrobe: tr.rooms.wardrobe,
       pool: tr.rooms.pool,
       kumbal: tr.rooms.kumbal,
-      garden: tr.rooms.garden
+      garden: tr.rooms.garden,
+      shop: tr.rooms.shop
     };
     const pts = this.scene.getProjectedMapRoomPositions();
     return `
