@@ -11,6 +11,7 @@ import {
   type WorldRefs
 } from "./WorldBuilder";
 import { addSoftContours } from "./Contours";
+import { ScreenSpaceOutlinePass } from "./OutlinePass";
 import { EffectsManager, type FoodType } from "./EffectsManager";
 
 export interface SceneCallbacks {
@@ -127,6 +128,7 @@ function segmentsIntersect2D(
 export class SceneController {
   private canvas: HTMLCanvasElement;
   private renderer: THREE.WebGLRenderer;
+  private outlinePass: ScreenSpaceOutlinePass;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private controls: OrbitControls;
@@ -202,6 +204,7 @@ export class SceneController {
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.outlinePass = new ScreenSpaceOutlinePass(window.innerWidth, window.innerHeight, this.renderer.getPixelRatio());
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.90;
     this.renderer.shadowMap.enabled = true;
@@ -781,6 +784,7 @@ export class SceneController {
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.outlinePass.resize(window.innerWidth, window.innerHeight, this.renderer.getPixelRatio());
   };
 
   private onPointerDown = (ev: PointerEvent): void => {
@@ -1076,7 +1080,7 @@ export class SceneController {
     this.axolotl.update(dt, elapsed, isWalking);
     this.effects.update(dt, elapsed);
 
-    this.renderer.render(this.scene, this.camera);
+    this.outlinePass.render(this.renderer, this.scene, this.camera);
   };
 
   dispose(): void {
@@ -1084,6 +1088,7 @@ export class SceneController {
     window.removeEventListener("resize", this.onResize);
     this.canvas.removeEventListener("pointerdown", this.onPointerDown);
     this.canvas.removeEventListener("pointerup", this.onPointerUp);
+    this.outlinePass.dispose();
     this.controls.dispose();
     this.renderer.dispose();
   }
