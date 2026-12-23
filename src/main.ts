@@ -42,3 +42,32 @@ if (!initial.introSeen) {
 store.subscribe((next) => {
   scene.syncState(next);
 });
+
+// Automatic fresh-version check so home-screen shortcuts always load newly deployed updates immediately
+const RELOAD_GUARD_KEY = "axopaxo_reloaded_build";
+async function checkForFreshBuild(): Promise<void> {
+  try {
+    const res = await fetch(`./version.json?ts=${Date.now()}`, { cache: "no-store" });
+    if (!res.ok) return;
+    const data = (await res.json()) as { buildId?: string };
+    if (data.buildId && data.buildId !== __APP_BUILD_ID__) {
+      const alreadyReloaded = sessionStorage.getItem(RELOAD_GUARD_KEY);
+      if (alreadyReloaded !== data.buildId) {
+        sessionStorage.setItem(RELOAD_GUARD_KEY, data.buildId);
+        window.location.reload();
+      }
+    }
+  } catch {
+    // Offline or network unavailable — fail silently with zero console noise
+  }
+}
+
+window.setTimeout(() => {
+  void checkForFreshBuild();
+}, 1500);
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") {
+    void checkForFreshBuild();
+  }
+});
