@@ -221,24 +221,34 @@ export class SceneController {
   private pointerDownPos = new THREE.Vector2();
   private raycaster = new THREE.Raycaster();
   private currentStage = 0;
+  private shadowDirty = true;
+  private shadowFrameCounter = 0;
+  private readonly _camForward = new THREE.Vector3();
+  private readonly _camRight = new THREE.Vector3();
+  private readonly _moveDir = new THREE.Vector3();
+  private readonly _candidate = new THREE.Vector3();
 
   constructor(canvas: HTMLCanvasElement, callbacks: SceneCallbacks) {
     this.canvas = canvas;
     this.callbacks = callbacks;
 
+    const isMobile = window.innerWidth <= 768 || navigator.maxTouchPoints > 0;
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: true,
+      antialias: false,
+      powerPreference: "high-performance",
       alpha: false,
       preserveDrawingBuffer: true
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.0 : 1.25));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.outlinePass = new ScreenSpaceOutlinePass(window.innerWidth, window.innerHeight, this.renderer.getPixelRatio());
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.90;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x9cd6f5);
@@ -285,7 +295,8 @@ export class SceneController {
     this.dirLight = new THREE.DirectionalLight(0xffe8c8, 1.52);
     this.dirLight.position.set(10.5, 15.5, 9.5);
     this.dirLight.castShadow = true;
-    this.dirLight.shadow.mapSize.set(2048, 2048);
+    const shadowRes = isMobile ? 512 : 1024;
+    this.dirLight.shadow.mapSize.set(shadowRes, shadowRes);
     this.dirLight.shadow.camera.near = 1;
     this.dirLight.shadow.camera.far = 42;
     const d = 19.0;
@@ -319,6 +330,12 @@ export class SceneController {
     this.scene.add(this.effects.group);
 
     this.buildNavigationOverlays();
+    this.outlinePass.cacheSkipObjects(this.scene, [
+      this.effects.group,
+      this.mapPinGroup,
+      this.targetRingGroup,
+      this.pathDotsGroup
+    ]);
 
     window.addEventListener("resize", this.onResize);
     window.addEventListener("keydown", this.onKeyDown);
@@ -333,7 +350,13 @@ export class SceneController {
       camPos: { x: +this.camera.position.x.toFixed(4), y: +this.camera.position.y.toFixed(4), z: +this.camera.position.z.toFixed(4) },
       camTarget: { x: +this.controls.target.x.toFixed(4), y: +this.controls.target.y.toFixed(4), z: +this.controls.target.z.toFixed(4) },
       isTransitioning: Boolean(this.camTransition),
-      walkQueueLen: this.walkQueue.length
+      walkQueueLen: this.walkQueue.length,
+      renderInfo: {
+        calls: this.outlinePass.lastSceneCalls,
+        triangles: this.outlinePass.lastSceneTriangles,
+        geometries: this.renderer.info.memory.geometries,
+        textures: this.renderer.info.memory.textures
+      }
     });
     canvas.addEventListener("pointerdown", this.onPointerDown);
     canvas.addEventListener("pointerup", this.onPointerUp);
@@ -905,7 +928,9 @@ export class SceneController {
         }
       }
 
+      const prevScale = wall.group.scale.y;
       wall.group.scale.y += (targetScaleY - wall.group.scale.y) * Math.min(1, dt * 16);
+      if (Math.abs(wall.group.scale.y - prevScale) > 0.004) this.shadowDirty = true;
     }
   }
 
@@ -1281,21 +1306,22 @@ export class SceneController {
         const nx = inputX / inputMag;
         const nz = inputZ / inputMag;
 
-        // Camera-relative ground forward & right vectors!
-        const camForward = new THREE.Vector3();
+        // Camera-relative ground forward & right vectors (zero-GC pre-allocated vectors!)
+        const camForward = this._camForward;
         this.camera.getWorldDirection(camForward);
         camForward.y = 0;
         if (camForward.lengthSq() < 0.0001) camForward.set(0, 0, -1);
         camForward.normalize();
-        const camRight = new THREE.Vector3().crossVectors(camForward, THREE.Object3D.DEFAULT_UP).normalize();
+        const camRight = this._camRight.crossVectors(camForward, THREE.Object3D.DEFAULT_UP).normalize();
 
-        const moveDir = new THREE.Vector3()
+        const moveDir = this._moveDir
+          .set(0, 0, 0)
           .addScaledVector(camRight, nx)
           .addScaledVector(camForward, -nz);
         if (moveDir.lengthSq() > 0.0001) moveDir.normalize();
 
         const speed = 5.0 * clampedMag;
-        const candidate = new THREE.Vector3(
+        const candidate = this._candidate.set(
           this.axoPos.x + moveDir.x * speed * dt,
           0.04,
           this.axoPos.z + moveDir.z * speed * dt
@@ -1369,6 +1395,9 @@ export class SceneController {
       }
     }
 
+    if (Math.abs(this.axoPos.x - prevAxoX) > 0.0005 || Math.abs(this.axoPos.z - prevAxoZ) > 0.0005) {
+      this.shadowDirty = true;
+    }
     // Strict 1:1 Follow Camera in Walk Mode (exact sync with axolotl on same frame — zero inertia!)
     if (this.cameraMode === "room" && !this.camTransition && !this.tourActive) {
       this.controls.target.set(this.axoPos.x, WALK_TARGET_Y, this.axoPos.z);
@@ -1438,6 +1467,12 @@ export class SceneController {
     this.axolotl.update(dt, elapsed, isWalking);
     this.effects.update(dt, elapsed);
 
+    // Update shadow map ONLY when something shadow-casting moved (throttled every 2nd frame while walking)
+    this.shadowFrameCounter++;
+    if (this.shadowDirty && (this.shadowFrameCounter % 2 === 0 || this.shadowFrameCounter <= 2)) {
+      this.renderer.shadowMap.needsUpdate = true;
+      this.shadowDirty = false;
+    }
     this.outlinePass.render(this.renderer, this.scene, this.camera);
   };
 

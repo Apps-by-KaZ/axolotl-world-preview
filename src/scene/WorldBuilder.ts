@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { RoomId } from "../state/GameState";
 import {
   makeArtCanvasTexture,
@@ -229,13 +230,11 @@ function buildPottedPlant(potColor: number): THREE.Group {
     new THREE.Vector2(0.24, 0.42),
     new THREE.Vector2(0.23, 0.34)
   ];
-  const potMat = new THREE.MeshPhysicalMaterial({
+  const potMat = new THREE.MeshStandardMaterial({
     color: potColor,
-    roughness: 0.32,
-    clearcoat: 0.55,
-    clearcoatRoughness: 0.18
+    roughness: 0.32
   });
-  const pot = new THREE.Mesh(new THREE.LatheGeometry(potProfile, 28), potMat);
+  const pot = new THREE.Mesh(new THREE.LatheGeometry(potProfile, 18), potMat);
   pot.castShadow = true;
   pot.receiveShadow = true;
   g.add(pot);
@@ -273,8 +272,8 @@ function buildPottedPlant(potColor: number): THREE.Group {
   }
   leafGeo.computeVertexNormals();
 
-  const leafMat1 = new THREE.MeshPhysicalMaterial({ color: 0x34c77b, roughness: 0.38, clearcoat: 0.22, sheen: 0.3 });
-  const leafMat2 = new THREE.MeshPhysicalMaterial({ color: 0x22a866, roughness: 0.42, clearcoat: 0.18, sheen: 0.3 });
+  const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x34c77b, roughness: 0.38 });
+  const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x22a866, roughness: 0.42 });
 
   // Outer arching tier (5 leaves)
   for (let i = 0; i < 5; i++) {
@@ -307,7 +306,7 @@ function buildPottedPlant(potColor: number): THREE.Group {
 function buildFramedArt(kind: "rainbow" | "fish" | "sun" | "heart"): THREE.Group {
   const g = new THREE.Group();
   const frame = new THREE.Mesh(
-    new RoundedBoxGeometry(0.96, 0.74, 0.075, 4, 0.025),
+    new RoundedBoxGeometry(0.96, 0.74, 0.075, 1, 0.025),
     new THREE.MeshStandardMaterial({ color: 0xffe4c4, roughness: 0.48 })
   );
   frame.castShadow = true;
@@ -332,23 +331,23 @@ function buildExpansionDoor(
   doorGroup.userData.interact = id;
 
   const frameMat = new THREE.MeshStandardMaterial({ color: 0xf4e4d2, roughness: 0.48 });
-  const leafMat = new THREE.MeshPhysicalMaterial({ color: doorColor, roughness: 0.36, clearcoat: 0.3 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: doorColor, roughness: 0.36 });
   const brassMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.22, metalness: 0.78 });
 
   // Rounded threshold step
-  const step = new THREE.Mesh(new RoundedBoxGeometry(1.18, 0.07, 0.30, 3, 0.02), frameMat);
+  const step = new THREE.Mesh(new RoundedBoxGeometry(1.18, 0.07, 0.30, 1, 0.02), frameMat);
   step.position.set(0, 0.035, 0);
   step.receiveShadow = true;
   doorGroup.add(step);
 
   // Smooth rounded jambs & curved top lintel
-  const leftJamb = new THREE.Mesh(new RoundedBoxGeometry(0.14, 1.72, 0.28, 3, 0.035), frameMat);
+  const leftJamb = new THREE.Mesh(new RoundedBoxGeometry(0.14, 1.72, 0.28, 1, 0.035), frameMat);
   leftJamb.position.set(-0.54, 0.88, 0);
   leftJamb.castShadow = true;
-  const rightJamb = new THREE.Mesh(new RoundedBoxGeometry(0.14, 1.72, 0.28, 3, 0.035), frameMat);
+  const rightJamb = new THREE.Mesh(new RoundedBoxGeometry(0.14, 1.72, 0.28, 1, 0.035), frameMat);
   rightJamb.position.set(0.54, 0.88, 0);
   rightJamb.castShadow = true;
-  const topLintel = new THREE.Mesh(new RoundedBoxGeometry(1.24, 0.16, 0.30, 4, 0.05), frameMat);
+  const topLintel = new THREE.Mesh(new RoundedBoxGeometry(1.24, 0.16, 0.30, 1, 0.05), frameMat);
   topLintel.position.set(0, 1.74, 0);
   topLintel.castShadow = true;
   doorGroup.add(leftJamb, rightJamb, topLintel);
@@ -359,14 +358,14 @@ function buildExpansionDoor(
   doorGroup.userData.doorLeaf = leafPivot;
   leafPivot.position.set(-0.46, 0, 0);
 
-  const leaf = new THREE.Mesh(new RoundedBoxGeometry(0.92, 1.64, 0.11, 4, 0.035), leafMat);
+  const leaf = new THREE.Mesh(new RoundedBoxGeometry(0.92, 1.64, 0.11, 1, 0.035), leafMat);
   leaf.position.set(0.46, 0.84, 0);
   leaf.castShadow = true;
   leaf.userData.interact = id;
   leafPivot.add(leaf);
 
   const panelTrimMat = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.28, roughness: 0.5 });
-  const lowerPanel = new THREE.Mesh(new RoundedBoxGeometry(0.64, 0.52, 0.125, 3, 0.025), panelTrimMat);
+  const lowerPanel = new THREE.Mesh(new RoundedBoxGeometry(0.64, 0.52, 0.125, 1, 0.025), panelTrimMat);
   lowerPanel.position.set(0.46, 0.44, 0);
   lowerPanel.userData.interact = id;
   leafPivot.add(lowerPanel);
@@ -388,7 +387,7 @@ function buildExpansionDoor(
   leafPivot.add(plaque);
 
   const padlockGroup = new THREE.Group();
-  const lockBody = new THREE.Mesh(new RoundedBoxGeometry(0.16, 0.15, 0.055, 3, 0.02), brassMat);
+  const lockBody = new THREE.Mesh(new RoundedBoxGeometry(0.16, 0.15, 0.055, 1, 0.02), brassMat);
   lockBody.position.set(0.68, 1.0, 0.072);
   const lockShackle = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.017, 8, 16, Math.PI), brassMat);
   lockShackle.position.set(0.68, 1.08, 0.072);
@@ -451,14 +450,14 @@ export function buildWorld(): WorldRefs {
   // 1. ATMOSPHERIC 3D GRADIENT SKY DOME
   // ========================================================
   const daySkyMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(56, 32, 24),
+    new THREE.SphereGeometry(56, 14, 10),
     new THREE.MeshBasicMaterial({ map: makeSkyGradientTexture(false), side: THREE.BackSide, depthWrite: false })
   );
   daySkyMesh.userData.noContour = true;
   root.add(daySkyMesh);
 
   const nightSkyMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(55, 32, 24),
+    new THREE.SphereGeometry(55, 14, 10),
     new THREE.MeshBasicMaterial({
       map: makeSkyGradientTexture(true),
       side: THREE.BackSide,
@@ -478,7 +477,7 @@ export function buildWorld(): WorldRefs {
 
   const addIslandSlab = (w: number, d: number, x: number, z: number, topCol?: number) => {
     const top = new THREE.Mesh(
-      new RoundedBoxGeometry(w, 0.56, d, 4, 0.14),
+      new RoundedBoxGeometry(w, 0.56, d, 1, 0.14),
       topCol ? new THREE.MeshStandardMaterial({ color: topCol, roughness: 0.78 }) : plinthMat
     );
     top.position.set(x, -0.28, z);
@@ -486,7 +485,7 @@ export function buildWorld(): WorldRefs {
     top.userData.noContour = true;
     root.add(top);
 
-    const sub = new THREE.Mesh(new RoundedBoxGeometry(w - 0.5, 0.52, d - 0.5, 3, 0.14), underMat);
+    const sub = new THREE.Mesh(new RoundedBoxGeometry(w - 0.5, 0.52, d - 0.5, 1, 0.14), underMat);
     sub.position.set(x, -0.78, z);
     sub.userData.noContour = true;
     root.add(sub);
@@ -522,7 +521,7 @@ export function buildWorld(): WorldRefs {
   const terraceWood = makeWoodPlankTextures("#cca06b", "#bc8f5a", "#7c4b24");
 
   const makeFloor = (x: number, z: number, w: number, d: number, mat: THREE.Material, room: RoomId) => {
-    const m = new THREE.Mesh(new RoundedBoxGeometry(w, 0.08, d, 2, 0.02), mat);
+    const m = new THREE.Mesh(new RoundedBoxGeometry(w, 0.08, d, 1, 0.02), mat);
     m.position.set(x, 0, z);
     m.receiveShadow = true;
     m.userData.walkable = true;
@@ -563,7 +562,7 @@ export function buildWorld(): WorldRefs {
     g.position.set(x, 0.04, z);
 
     // Smooth beveled RoundedBoxGeometry wall body (ZERO sharp corners!)
-    const body = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, 0.045), mat);
+    const body = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 1, 0.045), mat);
     body.position.y = h / 2;
     body.castShadow = true;
     body.receiveShadow = true;
@@ -571,12 +570,12 @@ export function buildWorld(): WorldRefs {
     g.add(body);
 
     // Soft rounded baseboard molding
-    const base = new THREE.Mesh(new RoundedBoxGeometry(w + 0.05, 0.14, d + 0.06, 3, 0.035), creamTrimMat);
+    const base = new THREE.Mesh(new RoundedBoxGeometry(w + 0.05, 0.14, d + 0.06, 1, 0.035), creamTrimMat);
     base.position.y = 0.07;
     g.add(base);
 
     // Soft rounded top cap molding (cushiony dollhouse silhouette!)
-    const cap = new THREE.Mesh(new RoundedBoxGeometry(w + 0.07, 0.10, d + 0.08, 4, 0.045), creamTrimMat);
+    const cap = new THREE.Mesh(new RoundedBoxGeometry(w + 0.07, 0.10, d + 0.08, 1, 0.045), creamTrimMat);
     cap.position.y = h + 0.02;
     cap.castShadow = true;
     g.add(cap);
@@ -602,8 +601,8 @@ export function buildWorld(): WorldRefs {
 
   // Soft rounded center pillar with cap
   const centerPost = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.20, 0.22, 2.15, 24),
-    new THREE.MeshPhysicalMaterial({ color: 0xf2c6db, roughness: 0.38, clearcoat: 0.3 })
+    new THREE.CylinderGeometry(0.20, 0.22, 2.15, 16),
+    new THREE.MeshStandardMaterial({ color: 0xf2c6db, roughness: 0.38 })
   );
   centerPost.position.set(0, 1.08, 0);
   centerPost.castShadow = true;
@@ -675,7 +674,7 @@ export function buildWorld(): WorldRefs {
 
   const brassMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.22, metalness: 0.82 });
   const silverMat = new THREE.MeshStandardMaterial({ color: 0xd8e0ea, roughness: 0.18, metalness: 0.88 });
-  const porcelainMat = new THREE.MeshPhysicalMaterial({ color: 0xf7f1eb, roughness: 0.18, clearcoat: 0.72, clearcoatRoughness: 0.12 });
+  const porcelainMat = new THREE.MeshStandardMaterial({ color: 0xf7f1eb, roughness: 0.18 });
 
   // ========================================================
   // ROOM 1: KOUPELNA (BATHROOM) — (-2.45, 0, 2.45)
@@ -686,8 +685,8 @@ export function buildWorld(): WorldRefs {
 
   const pinkFabric = makeFabricTexture("#f2a1cb", "#e66ba8");
   const bathMat = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.95, 0.98, 0.04, 36),
-    new THREE.MeshPhysicalMaterial({ map: pinkFabric, roughness: 0.88, sheen: 0.5 })
+    new THREE.CylinderGeometry(0.95, 0.98, 0.04, 16),
+    new THREE.MeshStandardMaterial({ map: pinkFabric, roughness: 0.88 })
   );
   bathMat.scale.set(1.2, 1, 0.75);
   bathMat.position.set(-0.35, 0.055, 0.65);
@@ -712,7 +711,7 @@ export function buildWorld(): WorldRefs {
     new THREE.Vector2(0.64, 0.16),
     new THREE.Vector2(0.0, 0.16)
   ];
-  const tubShellGeo = new THREE.LatheGeometry(tubProfile, 40);
+  const tubShellGeo = new THREE.LatheGeometry(tubProfile, 18);
   tubShellGeo.scale(1.12, 1.0, 0.68);
   const tubShell = new THREE.Mesh(tubShellGeo, porcelainMat);
   tubShell.castShadow = true;
@@ -731,16 +730,15 @@ export function buildWorld(): WorldRefs {
   }
 
   // Shimmering oval aqua bathwater
-  const waterGeo = new THREE.CylinderGeometry(0.93, 0.86, 0.06, 36);
+  const waterGeo = new THREE.CylinderGeometry(0.93, 0.86, 0.06, 16);
   waterGeo.scale(1.08, 1, 0.65);
   const waterMesh = new THREE.Mesh(
     waterGeo,
-    new THREE.MeshPhysicalMaterial({
+    new THREE.MeshStandardMaterial({
       color: 0x38bdf8,
       emissive: 0x0ea5e9,
       emissiveIntensity: 0.14,
       roughness: 0.08,
-      clearcoat: 1.0,
       transparent: true,
       opacity: 0.84
     })
@@ -775,7 +773,7 @@ export function buildWorld(): WorldRefs {
   stoolGroup.position.set(1.22, 0.04, -1.2);
   addContactShadow(bathGroup, 1.22, -1.2, 0.88, 0.88, shadowTex);
   const woodMat = new THREE.MeshStandardMaterial({ color: 0xdca572, roughness: 0.5 });
-  const stoolTop = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.34, 0.09, 24), woodMat);
+  const stoolTop = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.34, 0.09, 16), woodMat);
   stoolTop.position.y = 0.44;
   stoolTop.castShadow = true;
   stoolGroup.add(stoolTop);
@@ -790,7 +788,7 @@ export function buildWorld(): WorldRefs {
   }
   const towel = new THREE.Mesh(
     new THREE.CapsuleGeometry(0.08, 0.24, 10, 16),
-    new THREE.MeshPhysicalMaterial({ color: 0xf9a8d4, roughness: 0.85, sheen: 0.5 })
+    new THREE.MeshStandardMaterial({ color: 0xf9a8d4, roughness: 0.85 })
   );
   towel.rotation.z = Math.PI / 2;
   towel.position.set(-0.08, 0.55, -0.05);
@@ -798,7 +796,7 @@ export function buildWorld(): WorldRefs {
   stoolGroup.add(towel);
 
   // Cute sculpted yellow rubber duck!
-  const duckMat = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, roughness: 0.22, clearcoat: 0.5 });
+  const duckMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.22 });
   const duckBody = new THREE.Mesh(new THREE.SphereGeometry(0.11, 18, 14), duckMat);
   duckBody.scale.set(1.22, 0.88, 0.95);
   duckBody.position.set(0.13, 0.56, 0.10);
@@ -824,8 +822,8 @@ export function buildWorld(): WorldRefs {
   tableGroup.position.set(0.15, 0.04, -0.78);
   addContactShadow(diningGroup, 0.15, -0.78, 2.45, 2.45, shadowTex);
 
-  const tableWoodMat = new THREE.MeshPhysicalMaterial({ color: 0xe6be8a, roughness: 0.42, clearcoat: 0.18 });
-  const tableTop = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 1.04, 0.11, 40), tableWoodMat);
+  const tableWoodMat = new THREE.MeshStandardMaterial({ color: 0xe6be8a, roughness: 0.42 });
+  const tableTop = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 1.04, 0.11, 16), tableWoodMat);
   tableTop.position.y = 0.72;
   tableTop.castShadow = true;
   tableTop.receiveShadow = true;
@@ -841,8 +839,8 @@ export function buildWorld(): WorldRefs {
   // Soft circular pastel cloth mat
   const clothTex = makeFabricTexture("#f7e38c", "#edd264");
   const cloth = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.84, 0.88, 0.025, 36),
-    new THREE.MeshPhysicalMaterial({ map: clothTex, roughness: 0.75, sheen: 0.4 })
+    new THREE.CylinderGeometry(0.84, 0.88, 0.025, 16),
+    new THREE.MeshStandardMaterial({ map: clothTex, roughness: 0.75 })
   );
   cloth.position.y = 0.785;
   cloth.receiveShadow = true;
@@ -891,7 +889,7 @@ export function buildWorld(): WorldRefs {
   ]);
   const worm = new THREE.Mesh(
     new THREE.TubeGeometry(wormCurve, 18, 0.035, 10, false),
-    new THREE.MeshPhysicalMaterial({ color: 0xfb7185, roughness: 0.3, clearcoat: 0.45 })
+    new THREE.MeshStandardMaterial({ color: 0xfb7185, roughness: 0.3 })
   );
   tableGroup.add(worm);
 
@@ -903,7 +901,7 @@ export function buildWorld(): WorldRefs {
   ]);
   const banana = new THREE.Mesh(
     new THREE.TubeGeometry(bananaCurve, 14, 0.038, 10, false),
-    new THREE.MeshPhysicalMaterial({ color: 0xfde047, roughness: 0.35 })
+    new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.35 })
   );
   tableGroup.add(banana);
 
@@ -935,8 +933,8 @@ export function buildWorld(): WorldRefs {
   const chairGroup = new THREE.Group();
   chairGroup.position.set(0.15, 0.04, -1.72);
   const chairCushion = new THREE.Mesh(
-    new RoundedBoxGeometry(0.64, 0.12, 0.60, 4, 0.05),
-    new THREE.MeshPhysicalMaterial({ color: 0xf9a8d4, roughness: 0.7, sheen: 0.4 })
+    new RoundedBoxGeometry(0.64, 0.12, 0.60, 1, 0.05),
+    new THREE.MeshStandardMaterial({ color: 0xf9a8d4, roughness: 0.7 })
   );
   chairCushion.position.y = 0.46;
   chairCushion.castShadow = true;
@@ -981,38 +979,38 @@ export function buildWorld(): WorldRefs {
   // Back wall with recessed rounded 4-pane window (cutaway-registered!)
   const bedBackWall = new THREE.Group();
   bedBackWall.position.set(-2.45, 0.04, -4.92);
-  const bwLeft = new THREE.Mesh(new RoundedBoxGeometry(1.52, 2.05, 0.22, 3, 0.04), starWallMat);
+  const bwLeft = new THREE.Mesh(new RoundedBoxGeometry(1.52, 2.05, 0.22, 1, 0.04), starWallMat);
   bwLeft.position.set(-1.72, 1.025, 0);
   bwLeft.castShadow = true;
   bwLeft.receiveShadow = true;
-  const bwRight = new THREE.Mesh(new RoundedBoxGeometry(1.52, 2.05, 0.22, 3, 0.04), starWallMat);
+  const bwRight = new THREE.Mesh(new RoundedBoxGeometry(1.52, 2.05, 0.22, 1, 0.04), starWallMat);
   bwRight.position.set(1.72, 1.025, 0);
   bwRight.castShadow = true;
   bwRight.receiveShadow = true;
-  const bwBelow = new THREE.Mesh(new RoundedBoxGeometry(2.05, 0.76, 0.22, 3, 0.035), starWallMat);
+  const bwBelow = new THREE.Mesh(new RoundedBoxGeometry(2.05, 0.76, 0.22, 1, 0.035), starWallMat);
   bwBelow.position.set(0, 0.38, 0);
-  const bwAbove = new THREE.Mesh(new RoundedBoxGeometry(2.05, 0.38, 0.22, 3, 0.035), starWallMat);
+  const bwAbove = new THREE.Mesh(new RoundedBoxGeometry(2.05, 0.38, 0.22, 1, 0.035), starWallMat);
   bwAbove.position.set(0, 1.86, 0);
-  const bwCap = new THREE.Mesh(new RoundedBoxGeometry(5.04, 0.10, 0.28, 4, 0.045), creamTrimMat);
+  const bwCap = new THREE.Mesh(new RoundedBoxGeometry(5.04, 0.10, 0.28, 1, 0.045), creamTrimMat);
   bwCap.position.set(0, 2.07, 0);
   bedBackWall.add(bwLeft, bwRight, bwBelow, bwAbove, bwCap);
 
   const winFrameMat = new THREE.MeshStandardMaterial({ color: 0xf7eee5, roughness: 0.4 });
   const winGlass = new THREE.Mesh(
     new THREE.PlaneGeometry(1.86, 0.94),
-    new THREE.MeshPhysicalMaterial({ color: 0xbae6fd, emissive: 0x38bdf8, emissiveIntensity: 0.18, roughness: 0.1, transparent: true, opacity: 0.5 })
+    new THREE.MeshStandardMaterial({ color: 0xbae6fd, emissive: 0x38bdf8, emissiveIntensity: 0.18, roughness: 0.1, transparent: true, opacity: 0.5 })
   );
   winGlass.position.set(0, 1.22, 0.03);
-  const winBarV = new THREE.Mesh(new RoundedBoxGeometry(0.065, 0.98, 0.09, 3, 0.02), winFrameMat);
+  const winBarV = new THREE.Mesh(new RoundedBoxGeometry(0.065, 0.98, 0.09, 1, 0.02), winFrameMat);
   winBarV.position.set(0, 1.22, 0.04);
-  const winBarH = new THREE.Mesh(new RoundedBoxGeometry(1.90, 0.065, 0.09, 3, 0.02), winFrameMat);
+  const winBarH = new THREE.Mesh(new RoundedBoxGeometry(1.90, 0.065, 0.09, 1, 0.02), winFrameMat);
   winBarH.position.set(0, 1.22, 0.04);
-  const winSill = new THREE.Mesh(new RoundedBoxGeometry(2.14, 0.09, 0.30, 3, 0.03), winFrameMat);
+  const winSill = new THREE.Mesh(new RoundedBoxGeometry(2.14, 0.09, 0.30, 1, 0.03), winFrameMat);
   winSill.position.set(0, 0.76, 0.08);
   bedBackWall.add(winGlass, winBarV, winBarH, winSill);
 
   const curtainTex = makeFabricTexture("#8b5cf6", "#7c3aed");
-  const curtainMat = new THREE.MeshPhysicalMaterial({ map: curtainTex, roughness: 0.78, sheen: 0.45 });
+  const curtainMat = new THREE.MeshStandardMaterial({ map: curtainTex, roughness: 0.78 });
   for (const s of [-1, 1]) {
     const curt = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 1.38, 16), curtainMat);
     curt.scale.set(0.95, 1, 0.55);
@@ -1028,8 +1026,8 @@ export function buildWorld(): WorldRefs {
   bedGroup.position.set(0.05, 0.04, -1.05);
   addContactShadow(bedRoomGroup, 0.05, -1.05, 2.35, 2.55, shadowTex);
 
-  const bedFrameMat = new THREE.MeshPhysicalMaterial({ color: 0xa78bfa, roughness: 0.42, sheen: 0.35 });
-  const bedBase = new THREE.Mesh(new RoundedBoxGeometry(1.92, 0.34, 2.08, 4, 0.09), bedFrameMat);
+  const bedFrameMat = new THREE.MeshStandardMaterial({ color: 0xa78bfa, roughness: 0.42 });
+  const bedBase = new THREE.Mesh(new RoundedBoxGeometry(1.92, 0.34, 2.08, 1, 0.09), bedFrameMat);
   bedBase.position.y = 0.20;
   bedBase.castShadow = true;
   bedBase.receiveShadow = true;
@@ -1059,8 +1057,8 @@ export function buildWorld(): WorldRefs {
 
   // Thick rounded pillow-top mattress
   const mattress = new THREE.Mesh(
-    new RoundedBoxGeometry(1.78, 0.28, 1.94, 5, 0.10),
-    new THREE.MeshPhysicalMaterial({ color: 0xfbf7f2, roughness: 0.72, sheen: 0.35 })
+    new RoundedBoxGeometry(1.78, 0.28, 1.94, 1, 0.10),
+    new THREE.MeshStandardMaterial({ color: 0xfbf7f2, roughness: 0.72 })
   );
   mattress.position.y = 0.45;
   mattress.receiveShadow = true;
@@ -1069,8 +1067,8 @@ export function buildWorld(): WorldRefs {
 
   // Sculpted puffed diamond-quilted duvet with soft rolled cuff!
   const duvetTex = makeQuiltTexture("#f28bbf", "#fbcfe8");
-  const duvetMat = new THREE.MeshPhysicalMaterial({ map: duvetTex, roughness: 0.74, sheen: 0.55, sheenColor: new THREE.Color(0xfff1f2) });
-  const duvet = new THREE.Mesh(new RoundedBoxGeometry(1.88, 0.28, 1.38, 5, 0.12), duvetMat);
+  const duvetMat = new THREE.MeshStandardMaterial({ map: duvetTex, roughness: 0.74 });
+  const duvet = new THREE.Mesh(new RoundedBoxGeometry(1.88, 0.28, 1.38, 1, 0.12), duvetMat);
   duvet.position.set(0, 0.56, 0.32);
   duvet.castShadow = true;
   duvet.receiveShadow = true;
@@ -1080,7 +1078,7 @@ export function buildWorld(): WorldRefs {
   // Soft folded white duvet turn-down cuff
   const cuff = new THREE.Mesh(
     new THREE.CapsuleGeometry(0.11, 1.66, 10, 18),
-    new THREE.MeshPhysicalMaterial({ color: 0xfff7fa, roughness: 0.65, sheen: 0.4 })
+    new THREE.MeshStandardMaterial({ color: 0xfff7fa, roughness: 0.65 })
   );
   cuff.rotation.z = Math.PI / 2;
   cuff.position.set(0, 0.64, -0.32);
@@ -1088,9 +1086,9 @@ export function buildWorld(): WorldRefs {
   bedGroup.add(cuff);
 
   // 2 plump squished pillows with cozy soft tilt
-  const pillowMat = new THREE.MeshPhysicalMaterial({ color: 0xfef3c7, roughness: 0.72, sheen: 0.5 });
+  const pillowMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.72 });
   for (const px of [-0.42, 0.42]) {
-    const pillow = new THREE.Mesh(new THREE.SphereGeometry(0.38, 22, 16), pillowMat);
+    const pillow = new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 10), pillowMat);
     pillow.scale.set(1.06, 0.48, 0.72);
     pillow.position.set(px, 0.68, -0.64);
     pillow.rotation.x = 0.22;
@@ -1105,7 +1103,7 @@ export function buildWorld(): WorldRefs {
   addContactShadow(bedRoomGroup, 1.42, -1.65, 0.96, 0.96, shadowTex);
 
   const nsBody = new THREE.Mesh(
-    new RoundedBoxGeometry(0.74, 0.62, 0.68, 4, 0.09),
+    new RoundedBoxGeometry(0.74, 0.62, 0.68, 1, 0.09),
     new THREE.MeshStandardMaterial({ color: 0xe8d5f5, roughness: 0.5 })
   );
   nsBody.position.y = 0.37;
@@ -1114,7 +1112,7 @@ export function buildWorld(): WorldRefs {
 
   for (const dy of [0.24, 0.48]) {
     const drawer = new THREE.Mesh(
-      new RoundedBoxGeometry(0.58, 0.19, 0.06, 3, 0.025),
+      new RoundedBoxGeometry(0.58, 0.19, 0.06, 1, 0.025),
       new THREE.MeshStandardMaterial({ color: 0xf5e9ff, roughness: 0.45 })
     );
     drawer.position.set(0, dy, 0.33);
@@ -1134,7 +1132,7 @@ export function buildWorld(): WorldRefs {
     ],
     20
   );
-  const lampBase = new THREE.Mesh(lampBaseGeo, new THREE.MeshPhysicalMaterial({ color: 0xf9a8d4, roughness: 0.25, clearcoat: 0.6 }));
+  const lampBase = new THREE.Mesh(lampBaseGeo, new THREE.MeshStandardMaterial({ color: 0xf9a8d4, roughness: 0.25 }));
   lampBase.position.y = 0.68;
   lampBase.castShadow = true;
 
@@ -1171,7 +1169,7 @@ export function buildWorld(): WorldRefs {
     const tex = makeFabricTexture(c1, c2);
     const ring = new THREE.Mesh(
       new THREE.CylinderGeometry(r, r + 0.03, 0.036, 44),
-      new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.88, sheen: 0.45 })
+      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.88 })
     );
     ring.position.set(-0.05, 0.052 + idx * 0.008, 0.35);
     ring.receiveShadow = true;
@@ -1185,16 +1183,16 @@ export function buildWorld(): WorldRefs {
   addContactShadow(playGroup, -1.42, -1.05, 1.02, 1.02, shadowTex);
 
   const bearTex = makeFabricTexture("#d99b66", "#c2804a");
-  const bearMat = new THREE.MeshPhysicalMaterial({ map: bearTex, roughness: 0.86, sheen: 0.65, sheenColor: new THREE.Color(0xfff1dc) });
+  const bearMat = new THREE.MeshStandardMaterial({ map: bearTex, roughness: 0.86 });
   const snoutMat = new THREE.MeshStandardMaterial({ color: 0xfde8cc, roughness: 0.72 });
 
-  const bearBody = new THREE.Mesh(new THREE.SphereGeometry(0.32, 22, 18), bearMat);
+  const bearBody = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 10), bearMat);
   bearBody.scale.set(1, 1.12, 0.92);
   bearBody.position.y = 0.36;
   bearBody.castShadow = true;
   bearBody.userData.interact = "plushie";
 
-  const bearHead = new THREE.Mesh(new THREE.SphereGeometry(0.27, 22, 18), bearMat);
+  const bearHead = new THREE.Mesh(new THREE.SphereGeometry(0.27, 14, 10), bearMat);
   bearHead.position.y = 0.80;
   bearHead.castShadow = true;
   bearHead.userData.interact = "plushie";
@@ -1207,7 +1205,7 @@ export function buildWorld(): WorldRefs {
   nose.position.set(0, 0.79, 0.295);
 
   const bearBow = new THREE.Mesh(
-    new RoundedBoxGeometry(0.17, 0.08, 0.06, 3, 0.025),
+    new RoundedBoxGeometry(0.17, 0.08, 0.06, 1, 0.025),
     new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.4 })
   );
   bearBow.position.set(0, 0.56, 0.27);
@@ -1234,11 +1232,9 @@ export function buildWorld(): WorldRefs {
   radioGroup.rotation.y = -0.52;
   addContactShadow(playGroup, 1.48, -1.25, 1.25, 0.72, shadowTex);
 
-  const radioBodyMat = new THREE.MeshPhysicalMaterial({
+  const radioBodyMat = new THREE.MeshStandardMaterial({
     color: 0xf472b6,
-    roughness: 0.28,
-    clearcoat: 0.48,
-    clearcoatRoughness: 0.18
+    roughness: 0.28
   });
   const radioBody = new THREE.Mesh(new RoundedBoxGeometry(0.96, 0.58, 0.38, 6, 0.12), radioBodyMat);
   radioBody.position.y = 0.31;
@@ -1248,7 +1244,7 @@ export function buildWorld(): WorldRefs {
 
   // Soft cream front face inlay
   const radioFace = new THREE.Mesh(
-    new RoundedBoxGeometry(0.84, 0.44, 0.04, 4, 0.06),
+    new RoundedBoxGeometry(0.84, 0.44, 0.04, 1, 0.06),
     new THREE.MeshStandardMaterial({ color: 0xfff5f8, roughness: 0.42 })
   );
   radioFace.position.set(0, 0.31, 0.185);
@@ -1271,7 +1267,7 @@ export function buildWorld(): WorldRefs {
   const radioSpeakers: THREE.Mesh[] = [];
   for (const sx of [-0.24, 0.24]) {
     const sp = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.145, 0.145, 0.04, 24),
+      new THREE.CylinderGeometry(0.145, 0.145, 0.04, 16),
       new THREE.MeshStandardMaterial({ map: speakerGrilleTex, roughness: 0.65 })
     );
     sp.rotation.x = Math.PI / 2;
@@ -1285,7 +1281,7 @@ export function buildWorld(): WorldRefs {
 
   // Glowing warm amber tuning dial window + tiny red needle
   const dialWindow = new THREE.Mesh(
-    new RoundedBoxGeometry(0.32, 0.11, 0.03, 3, 0.025),
+    new RoundedBoxGeometry(0.32, 0.11, 0.03, 1, 0.025),
     new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xfbbf24, emissiveIntensity: 0.65, roughness: 0.18 })
   );
   dialWindow.position.set(0, 0.17, 0.205);
@@ -1335,7 +1331,7 @@ export function buildWorld(): WorldRefs {
   carBodyGeo.translate(0, 0, -0.20);
   const carBody = new THREE.Mesh(
     carBodyGeo,
-    new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, roughness: 0.2, clearcoat: 0.85, clearcoatRoughness: 0.1 })
+    new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.2 })
   );
   carBody.castShadow = true;
   carBody.userData.interact = "toycar";
@@ -1343,8 +1339,8 @@ export function buildWorld(): WorldRefs {
 
   // Glossy curved cream windshield bubble
   const carCabin = new THREE.Mesh(
-    new THREE.SphereGeometry(0.22, 22, 16),
-    new THREE.MeshPhysicalMaterial({ color: 0xfef9c3, roughness: 0.1, clearcoat: 0.95 })
+    new THREE.SphereGeometry(0.22, 14, 10),
+    new THREE.MeshStandardMaterial({ color: 0xfef9c3, roughness: 0.1 })
   );
   carCabin.scale.set(1.2, 0.82, 0.95);
   carCabin.position.set(0.02, 0.39, 0);
@@ -1393,8 +1389,8 @@ export function buildWorld(): WorldRefs {
 
   const wardRugTex = makeFabricTexture("#f7c8dc", "#e89ec0");
   const wardRug = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.45, 1.48, 0.036, 40),
-    new THREE.MeshPhysicalMaterial({ map: wardRugTex, roughness: 0.88, sheen: 0.55 })
+    new THREE.CylinderGeometry(1.45, 1.48, 0.036, 16),
+    new THREE.MeshStandardMaterial({ map: wardRugTex, roughness: 0.88 })
   );
   wardRug.scale.set(1.18, 1, 0.86);
   wardRug.position.set(0.05, 0.052, 0.25);
@@ -1406,8 +1402,8 @@ export function buildWorld(): WorldRefs {
   vanityGroup.position.set(0, 0.04, -1.85);
   addContactShadow(wardrobeGroup, 0, -1.85, 2.0, 0.9, shadowTex);
 
-  const vanityMat = new THREE.MeshPhysicalMaterial({ color: 0xfef4f8, roughness: 0.34, clearcoat: 0.35 });
-  const vanityDesk = new THREE.Mesh(new RoundedBoxGeometry(1.75, 0.14, 0.68, 4, 0.05), vanityMat);
+  const vanityMat = new THREE.MeshStandardMaterial({ color: 0xfef4f8, roughness: 0.34 });
+  const vanityDesk = new THREE.Mesh(new RoundedBoxGeometry(1.75, 0.14, 0.68, 1, 0.05), vanityMat);
   vanityDesk.position.y = 0.72;
   vanityDesk.castShadow = true;
   vanityDesk.userData.interact = "vanity";
@@ -1424,7 +1420,7 @@ export function buildWorld(): WorldRefs {
 
   // Smooth rounded oval mirror frame + reflective glass + glowing fairy bulbs
   const mirrorFrame = new THREE.Mesh(
-    new RoundedBoxGeometry(1.24, 1.12, 0.09, 5, 0.22),
+    new RoundedBoxGeometry(1.24, 1.12, 0.09, 1, 0.22),
     new THREE.MeshStandardMaterial({ color: 0xf6c959, metalness: 0.65, roughness: 0.26 })
   );
   mirrorFrame.position.set(0, 1.35, -0.22);
@@ -1432,7 +1428,7 @@ export function buildWorld(): WorldRefs {
   mirrorFrame.userData.interact = "vanity";
   const mirrorGlass = new THREE.Mesh(
     new THREE.CircleGeometry(0.46, 32),
-    new THREE.MeshPhysicalMaterial({ color: 0xe8f4fc, metalness: 0.85, roughness: 0.08, clearcoat: 1.0 })
+    new THREE.MeshStandardMaterial({ color: 0xe8f4fc, metalness: 0.85, roughness: 0.08 })
   );
   mirrorGlass.scale.set(1.12, 1.0, 1);
   mirrorGlass.position.set(0, 1.35, -0.17);
@@ -1488,7 +1484,7 @@ export function buildWorld(): WorldRefs {
     const dx = -0.60 + i * 0.40;
     const dress = new THREE.Mesh(
       miniDressGeo,
-      new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.45, sheen: 0.5 })
+      new THREE.MeshStandardMaterial({ color: col, roughness: 0.45 })
     );
     dress.position.set(dx, 0.94, 0);
     dress.castShadow = true;
@@ -1502,13 +1498,13 @@ export function buildWorld(): WorldRefs {
   // Rounded Accessory Display Shelf
   const shelfGroup = new THREE.Group();
   shelfGroup.position.set(1.6, 0.04, -1.85);
-  const shelfBack = new THREE.Mesh(new RoundedBoxGeometry(0.86, 1.38, 0.42, 4, 0.08), vanityMat);
+  const shelfBack = new THREE.Mesh(new RoundedBoxGeometry(0.86, 1.38, 0.42, 1, 0.08), vanityMat);
   shelfBack.position.y = 0.69;
   shelfBack.castShadow = true;
   shelfGroup.add(shelfBack);
   const hatCols = [0xfacc15, 0xf472b6, 0x60a5fa];
   hatCols.forEach((c, idx) => {
-    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 14), new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.3, clearcoat: 0.4 }));
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 14), new THREE.MeshStandardMaterial({ color: c, roughness: 0.3 }));
     orb.position.set(-0.2 + idx * 0.2, 1.48, 0);
     orb.castShadow = true;
     shelfGroup.add(orb);
@@ -1518,8 +1514,8 @@ export function buildWorld(): WorldRefs {
   // Plush Tufted Velvet Dressing Pouf!
   const poufGroup = new THREE.Group();
   poufGroup.position.set(1.4, 0.04, 1.4);
-  const poufMat = new THREE.MeshPhysicalMaterial({ color: 0xf48fb1, roughness: 0.72, sheen: 0.65, sheenColor: new THREE.Color(0xffffff) });
-  const poufBody = new THREE.Mesh(new THREE.SphereGeometry(0.46, 28, 20), poufMat);
+  const poufMat = new THREE.MeshStandardMaterial({ color: 0xf48fb1, roughness: 0.72 });
+  const poufBody = new THREE.Mesh(new THREE.SphereGeometry(0.46, 14, 10), poufMat);
   poufBody.scale.set(1, 0.62, 1);
   poufBody.position.y = 0.26;
   poufBody.castShadow = true;
@@ -1540,14 +1536,14 @@ export function buildWorld(): WorldRefs {
   root.add(poolGroup);
 
   // Rounded beveled coping tiles around the pool basin
-  const copingMat = new THREE.MeshPhysicalMaterial({ color: 0xf4eee8, roughness: 0.32, clearcoat: 0.3 });
-  const copN = new THREE.Mesh(new RoundedBoxGeometry(3.46, 0.16, 0.28, 4, 0.05), copingMat);
+  const copingMat = new THREE.MeshStandardMaterial({ color: 0xf4eee8, roughness: 0.32 });
+  const copN = new THREE.Mesh(new RoundedBoxGeometry(3.46, 0.16, 0.28, 1, 0.05), copingMat);
   copN.position.set(0, 0.08, -1.72);
-  const copS = new THREE.Mesh(new RoundedBoxGeometry(3.46, 0.16, 0.28, 4, 0.05), copingMat);
+  const copS = new THREE.Mesh(new RoundedBoxGeometry(3.46, 0.16, 0.28, 1, 0.05), copingMat);
   copS.position.set(0, 0.08, 1.44);
-  const copW = new THREE.Mesh(new RoundedBoxGeometry(0.28, 0.16, 3.16, 4, 0.05), copingMat);
+  const copW = new THREE.Mesh(new RoundedBoxGeometry(0.28, 0.16, 3.16, 1, 0.05), copingMat);
   copW.position.set(-1.60, 0.08, -0.14);
-  const copE = new THREE.Mesh(new RoundedBoxGeometry(0.28, 0.16, 3.16, 4, 0.05), copingMat);
+  const copE = new THREE.Mesh(new RoundedBoxGeometry(0.28, 0.16, 3.16, 1, 0.05), copingMat);
   copE.position.set(1.60, 0.08, -0.14);
   poolGroup.add(copN, copS, copW, copE);
 
@@ -1562,12 +1558,11 @@ export function buildWorld(): WorldRefs {
 
   const poolWaterMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(3.02, 2.94, 20, 20),
-    new THREE.MeshPhysicalMaterial({
+    new THREE.MeshStandardMaterial({
       color: 0x38bdf8,
       emissive: 0x0ea5e9,
       emissiveIntensity: 0.22,
       roughness: 0.06,
-      clearcoat: 1.0,
       transparent: true,
       opacity: 0.80
     })
@@ -1596,14 +1591,14 @@ export function buildWorld(): WorldRefs {
   floatieGroup.position.set(-0.78, 0.18, -0.68);
   const floatieRing = new THREE.Mesh(
     new THREE.TorusGeometry(0.42, 0.15, 18, 36),
-    new THREE.MeshPhysicalMaterial({ color: 0xf472b6, roughness: 0.16, clearcoat: 0.9 })
+    new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.16 })
   );
   floatieRing.rotation.x = Math.PI / 2;
   floatieRing.castShadow = true;
   floatieRing.userData.interact = "pool";
   const floatieStripe = new THREE.Mesh(
     new THREE.TorusGeometry(0.42, 0.154, 14, 36, Math.PI * 0.65),
-    new THREE.MeshPhysicalMaterial({ color: 0xfde047, roughness: 0.18, clearcoat: 0.85 })
+    new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.18 })
   );
   floatieStripe.rotation.x = Math.PI / 2;
   floatieGroup.add(floatieRing, floatieStripe);
@@ -1611,15 +1606,15 @@ export function buildWorld(): WorldRefs {
 
   // Plump Pastel Beach Ball
   const beachBallMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(0.28, 22, 18),
-    new THREE.MeshPhysicalMaterial({ color: 0xfef08a, roughness: 0.14, clearcoat: 0.95 })
+    new THREE.SphereGeometry(0.28, 14, 10),
+    new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.14 })
   );
   beachBallMesh.position.set(0.86, 0.27, 0.42);
   beachBallMesh.castShadow = true;
   beachBallMesh.userData.interact = "pool";
   const ballStripe = new THREE.Mesh(
     new THREE.TorusGeometry(0.275, 0.04, 10, 24),
-    new THREE.MeshPhysicalMaterial({ color: 0xf43f5e, roughness: 0.18, clearcoat: 0.8 })
+    new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.18 })
   );
   beachBallMesh.add(ballStripe);
   poolGroup.add(beachBallMesh);
@@ -1694,7 +1689,7 @@ export function buildWorld(): WorldRefs {
   }
 
   // Soft sculpted sand base + undulating sand mounds!
-  const sandBed = new THREE.Mesh(new RoundedBoxGeometry(1.74, 0.14, 1.38, 3, 0.05), sandMat);
+  const sandBed = new THREE.Mesh(new RoundedBoxGeometry(1.74, 0.14, 1.38, 1, 0.05), sandMat);
   sandBed.position.y = 0.08;
   sandBed.receiveShadow = true;
   sandBed.userData.interact = "sandbox";
@@ -1719,7 +1714,7 @@ export function buildWorld(): WorldRefs {
     ],
     20
   );
-  const bucket = new THREE.Mesh(bucketGeo, new THREE.MeshPhysicalMaterial({ color: 0xf472b6, roughness: 0.28, clearcoat: 0.5 }));
+  const bucket = new THREE.Mesh(bucketGeo, new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.28 }));
   bucket.position.set(-0.55, 0.15, -0.35);
   bucket.castShadow = true;
   const bucketHandle = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.015, 8, 16, Math.PI), silverMat);
@@ -1742,7 +1737,7 @@ export function buildWorld(): WorldRefs {
   const castleFlagPole = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.18, 8), fenceMat);
   castleFlagPole.position.set(0.48, 0.58, 0.22);
   const castleFlag = new THREE.Mesh(
-    new RoundedBoxGeometry(0.14, 0.08, 0.02, 2, 0.01),
+    new RoundedBoxGeometry(0.14, 0.08, 0.02, 1, 0.01),
     new THREE.MeshStandardMaterial({ color: 0xf43f5e })
   );
   castleFlag.position.set(0.55, 0.63, 0.22);
@@ -1755,8 +1750,8 @@ export function buildWorld(): WorldRefs {
   addContactShadow(gardenGroup, 1.2, -1.1, 2.5, 1.7, shadowTex);
 
   const playWoodMat = new THREE.MeshStandardMaterial({ color: 0xdca468, roughness: 0.56 });
-  const slidePinkMat = new THREE.MeshPhysicalMaterial({ color: 0xf472b6, roughness: 0.16, clearcoat: 0.85 });
-  const roofMintMat = new THREE.MeshPhysicalMaterial({ color: 0x34d399, roughness: 0.4, sheen: 0.3 });
+  const slidePinkMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.16 });
+  const roofMintMat = new THREE.MeshStandardMaterial({ color: 0x34d399, roughness: 0.4 });
 
   // 4 rounded timber posts + rounded elevated platform
   for (const px of [-0.52, 0.52]) {
@@ -1767,7 +1762,7 @@ export function buildWorld(): WorldRefs {
       slideGroup.add(post);
     }
   }
-  const platform = new THREE.Mesh(new RoundedBoxGeometry(1.22, 0.14, 1.16, 4, 0.05), playWoodMat);
+  const platform = new THREE.Mesh(new RoundedBoxGeometry(1.22, 0.14, 1.16, 1, 0.05), playWoodMat);
   platform.position.set(0, 0.96, 0);
   platform.castShadow = true;
   platform.receiveShadow = true;
@@ -1801,7 +1796,7 @@ export function buildWorld(): WorldRefs {
   const topPole = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.34, 10), fenceMat);
   topPole.position.set(0, 2.66, 0);
   const topFlag = new THREE.Mesh(
-    new RoundedBoxGeometry(0.24, 0.14, 0.025, 2, 0.01),
+    new RoundedBoxGeometry(0.24, 0.14, 0.025, 1, 0.01),
     new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35 })
   );
   topFlag.position.set(0.12, 2.74, 0);
@@ -1850,8 +1845,8 @@ export function buildWorld(): WorldRefs {
   gardenGroup.add(slideGroup);
 
   // Lush Layered 3D Garden Bushes, Flowers & Smooth Stepping Stones!
-  const bushMat1 = new THREE.MeshPhysicalMaterial({ color: 0x4ade80, roughness: 0.72, sheen: 0.3 });
-  const bushMat2 = new THREE.MeshPhysicalMaterial({ color: 0x22c55e, roughness: 0.76, sheen: 0.3 });
+  const bushMat1 = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.72 });
+  const bushMat2 = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.76 });
   const bushSpots: [number, number][] = [[0.45, -1.95], [2.05, 1.85], [-1.55, 1.95]];
   for (const [bx, bz] of bushSpots) {
     const bGroup = new THREE.Group();
@@ -1940,7 +1935,7 @@ export function buildWorld(): WorldRefs {
           : style === "cypress"
             ? [0x16a34a, 0x15803d, 0x22c55e]
             : [0x34d399, 0x22c55e, 0x16a34a];
-    const mats = palette.map((c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.74, sheen: 0.28 }));
+    const mats = palette.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.74 }));
 
     if (style === "cypress") {
       const tiers: [number, number, number][] = [
@@ -1972,10 +1967,9 @@ export function buildWorld(): WorldRefs {
 
     // Tiny glossy red apples or pink blossom dots
     if (style === "apple" || style === "blossom") {
-      const accentMat = new THREE.MeshPhysicalMaterial({
+      const accentMat = new THREE.MeshStandardMaterial({
         color: style === "apple" ? 0xef4444 : 0xfff1f2,
-        roughness: 0.22,
-        clearcoat: 0.6
+        roughness: 0.22
       });
       const dots: [number, number, number][] = [
         [-0.45, trunkH + 0.35, 0.52], [0.48, trunkH + 0.42, 0.38],
@@ -1998,7 +1992,7 @@ export function buildWorld(): WorldRefs {
   const hillMat2 = new THREE.MeshStandardMaterial({ color: 0x5ab85e, roughness: 0.9 });
   const hillMat3 = new THREE.MeshStandardMaterial({ color: 0x82d173, roughness: 0.86 });
 
-  const meadowBase = new THREE.Mesh(new RoundedBoxGeometry(9.6, 0.56, 12.2, 4, 0.22), hillMat1);
+  const meadowBase = new THREE.Mesh(new RoundedBoxGeometry(9.6, 0.56, 12.2, 1, 0.22), hillMat1);
   meadowBase.position.set(2.3, -0.32, -0.2);
   meadowBase.receiveShadow = true;
   meadowBase.userData.noContour = true;
@@ -2044,8 +2038,8 @@ export function buildWorld(): WorldRefs {
   const pondGroup = new THREE.Group();
   pondGroup.position.set(3.45, 0.04, -0.35);
   const pondWater = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.88, 0.85, 0.05, 28),
-    new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.16, roughness: 0.08, clearcoat: 1.0 })
+    new THREE.CylinderGeometry(0.88, 0.85, 0.05, 16),
+    new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.16, roughness: 0.08 })
   );
   pondWater.scale.set(1.1, 1, 0.82);
   pondWater.userData.noContour = true;
@@ -2067,7 +2061,7 @@ export function buildWorld(): WorldRefs {
   lilyPad.position.set(-0.22, 0.04, 0.10);
   const lotus = new THREE.Mesh(
     new THREE.SphereGeometry(0.10, 12, 10),
-    new THREE.MeshPhysicalMaterial({ color: 0xf472b6, roughness: 0.3, sheen: 0.5 })
+    new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.3 })
   );
   lotus.scale.set(1.2, 0.65, 1.2);
   lotus.position.set(-0.22, 0.09, 0.10);
@@ -2078,15 +2072,15 @@ export function buildWorld(): WorldRefs {
   const benchGroup = new THREE.Group();
   benchGroup.position.set(-0.65, 0.04, -1.85);
   const benchWood = new THREE.MeshStandardMaterial({ color: 0xc98a55, roughness: 0.62 });
-  const benchSeat = new THREE.Mesh(new RoundedBoxGeometry(1.18, 0.09, 0.44, 3, 0.03), benchWood);
+  const benchSeat = new THREE.Mesh(new RoundedBoxGeometry(1.18, 0.09, 0.44, 1, 0.03), benchWood);
   benchSeat.position.y = 0.40;
   benchSeat.castShadow = true;
-  const benchBack = new THREE.Mesh(new RoundedBoxGeometry(1.18, 0.34, 0.08, 3, 0.03), benchWood);
+  const benchBack = new THREE.Mesh(new RoundedBoxGeometry(1.18, 0.34, 0.08, 1, 0.03), benchWood);
   benchBack.position.set(0, 0.66, -0.19);
   benchBack.rotation.x = -0.14;
   benchBack.castShadow = true;
   for (const bx of [-0.46, 0.46]) {
-    const leg = new THREE.Mesh(new RoundedBoxGeometry(0.09, 0.40, 0.38, 3, 0.025), benchWood);
+    const leg = new THREE.Mesh(new RoundedBoxGeometry(0.09, 0.40, 0.38, 1, 0.025), benchWood);
     leg.position.set(bx, 0.20, 0);
     leg.castShadow = true;
     benchGroup.add(leg);
@@ -2139,9 +2133,9 @@ export function buildWorld(): WorldRefs {
   // ========================================================
   const sunGroup = new THREE.Group();
   sunGroup.position.set(-10, 11.5, -14);
-  const sunCore = new THREE.Mesh(new THREE.SphereGeometry(1.4, 24, 20), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+  const sunCore = new THREE.Mesh(new THREE.SphereGeometry(1.4, 14, 10), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
   const sunGlow = new THREE.Mesh(
-    new THREE.SphereGeometry(2.15, 20, 16),
+    new THREE.SphereGeometry(2.15, 14, 10),
     new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.28 })
   );
   sunCore.userData.noContour = true;
@@ -2152,7 +2146,7 @@ export function buildWorld(): WorldRefs {
   const moonGroup = new THREE.Group();
   moonGroup.position.set(9, 10.5, -14);
   const moonCore = new THREE.Mesh(
-    new THREE.SphereGeometry(1.2, 24, 20),
+    new THREE.SphereGeometry(1.2, 14, 10),
     new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfde047, emissiveIntensity: 0.72, roughness: 0.4 })
   );
   moonCore.userData.noContour = true;

@@ -67,22 +67,19 @@ export class EffectsManager {
   private bubbleSpawnTimer = 0;
   private bubbleOrigin = new THREE.Vector3();
 
-  private bubbleMat = new THREE.MeshPhysicalMaterial({
+  private bubbleMat = new THREE.MeshStandardMaterial({
     color: 0xe0f2fe,
     emissive: 0x7dd3fc,
     emissiveIntensity: 0.16,
     roughness: 0.06,
     metalness: 0.08,
-    transmission: 0.38,
     transparent: true,
-    opacity: 0.78,
-    clearcoat: 1.0
+    opacity: 0.78
   });
 
-  private dropMat = new THREE.MeshPhysicalMaterial({
+  private dropMat = new THREE.MeshStandardMaterial({
     color: 0x38bdf8,
     roughness: 0.08,
-    clearcoat: 0.9,
     transparent: true,
     opacity: 0.85
   });
@@ -384,12 +381,11 @@ export class EffectsManager {
     if (this.minigameBubbles.length >= 10) return;
     const palette = [0xf472b6, 0x38bdf8, 0xa855f7, 0xfacc15, 0x34d399];
     const col = palette[Math.floor(Math.random() * palette.length)];
-    const mat = new THREE.MeshPhysicalMaterial({
+    const mat = new THREE.MeshStandardMaterial({
       color: col,
       emissive: col,
       emissiveIntensity: 0.2,
       roughness: 0.08,
-      clearcoat: 1,
       transparent: true,
       opacity: 0.82
     });

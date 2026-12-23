@@ -89,11 +89,9 @@ function makePleatedSkirtGeometry(
 /** Helper to sculpt a cute 3D ribbon bow (2 loops + knot + optional tails). */
 function makeSculptedBow(color: number, scale = 1, withTails = false): THREE.Group {
   const g = new THREE.Group();
-  const mat = new THREE.MeshPhysicalMaterial({
+  const mat = new THREE.MeshStandardMaterial({
     color,
-    roughness: 0.34,
-    sheen: 0.55,
-    sheenColor: new THREE.Color(0xffffff)
+    roughness: 0.34
   });
 
   const loopGeo = new THREE.SphereGeometry(0.075, 18, 14);
@@ -126,7 +124,7 @@ function makeSculptedBow(color: number, scale = 1, withTails = false): THREE.Gro
 export class EggModel {
   readonly group = new THREE.Group();
   private eggMesh: THREE.Mesh;
-  private eggMat: THREE.MeshPhysicalMaterial;
+  private eggMat: THREE.MeshStandardMaterial;
   private crackGroup = new THREE.Group();
   private ambientSparkles: { sprite: THREE.Sprite; basePos: THREE.Vector3; phase: number; speed: number; baseScale: number }[] = [];
   private wobbleTime = 0;
@@ -148,7 +146,7 @@ export class EggModel {
     nestRing.receiveShadow = true;
     this.group.add(nestRing);
 
-    const cushionMat = new THREE.MeshPhysicalMaterial({ color: 0xf7e6ee, roughness: 0.85, sheen: 0.4 });
+    const cushionMat = new THREE.MeshStandardMaterial({ color: 0xf7e6ee, roughness: 0.85 });
     const cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.58, 0.16, 28), cushionMat);
     cushion.position.y = 0.09;
     cushion.receiveShadow = true;
@@ -156,14 +154,12 @@ export class EggModel {
 
     const eggGeo = new THREE.SphereGeometry(0.46, 36, 32);
     eggGeo.scale(0.88, 1.16, 0.88);
-    this.eggMat = new THREE.MeshPhysicalMaterial({
+    this.eggMat = new THREE.MeshStandardMaterial({
       color: 0xf7c9dd,
       emissive: 0xe684a3,
       emissiveIntensity: 0.16,
       roughness: 0.18,
       metalness: 0.02,
-      clearcoat: 0.82,
-      clearcoatRoughness: 0.14,
       envMapIntensity: 0.9,
       transparent: true,
       opacity: 0.97
@@ -174,7 +170,7 @@ export class EggModel {
     this.eggMesh.userData.interact = "egg";
     this.group.add(this.eggMesh);
 
-    const spotMat = new THREE.MeshPhysicalMaterial({ color: 0x7dd3fc, roughness: 0.25, clearcoat: 0.6 });
+    const spotMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.25 });
     const spotPositions: [number, number, number, number][] = [
       [0.24, 0.12, 0.28, 0.09],
       [-0.22, -0.05, 0.3, 0.08],
@@ -275,10 +271,10 @@ export class AxolotlModel {
   private paws: THREE.Mesh[] = []; // [leftArm, rightArm, leftFoot, rightFoot]
   private eyelids: THREE.Mesh[] = [];
 
-  private bodyMat: THREE.MeshPhysicalMaterial;
-  private bellyMat: THREE.MeshPhysicalMaterial;
-  private gillMat: THREE.MeshPhysicalMaterial;
-  private finMat: THREE.MeshPhysicalMaterial;
+  private bodyMat: THREE.MeshStandardMaterial;
+  private bellyMat: THREE.MeshStandardMaterial;
+  private gillMat: THREE.MeshStandardMaterial;
+  private finMat: THREE.MeshStandardMaterial;
   private irisRingMat: THREE.MeshStandardMaterial;
 
   private outfitMeshes = new Map<OutfitId, THREE.Object3D[]>();
@@ -310,37 +306,27 @@ export class AxolotlModel {
     this.root.add(this.bodyPivot);
 
     // Velvety-glossy Pixar / Sanrio toy materials
-    this.bodyMat = new THREE.MeshPhysicalMaterial({
+    this.bodyMat = new THREE.MeshStandardMaterial({
       color: 0xf7a8c4,
       roughness: 0.38,
       metalness: 0.02,
-      clearcoat: 0.36,
-      clearcoatRoughness: 0.24,
-      sheen: 0.42,
-      sheenRoughness: 0.5,
-      sheenColor: new THREE.Color(0xfff5f8),
       envMapIntensity: 0.85
     });
 
-    this.bellyMat = new THREE.MeshPhysicalMaterial({
+    this.bellyMat = new THREE.MeshStandardMaterial({
       color: 0xffe3ee,
-      roughness: 0.46,
-      sheen: 0.35,
-      sheenColor: new THREE.Color(0xffffff)
+      roughness: 0.46
     });
 
-    this.gillMat = new THREE.MeshPhysicalMaterial({
+    this.gillMat = new THREE.MeshStandardMaterial({
       color: 0xf25c96,
       roughness: 0.3,
-      clearcoat: 0.42,
-      sheen: 0.4,
       envMapIntensity: 0.9
     });
 
-    this.finMat = new THREE.MeshPhysicalMaterial({
+    this.finMat = new THREE.MeshStandardMaterial({
       color: 0xf484a3,
       roughness: 0.22,
-      clearcoat: 0.48,
       transparent: true,
       opacity: 0.78,
       side: THREE.DoubleSide
@@ -467,11 +453,9 @@ export class AxolotlModel {
     this.headGroup.add(headMesh);
 
     // Glossy Kawaii Eyes with double sparkle catchlights
-    const eyeMat = new THREE.MeshPhysicalMaterial({
+    const eyeMat = new THREE.MeshStandardMaterial({
       color: 0x160f26,
-      roughness: 0.05,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.04
+      roughness: 0.05
     });
     const sparkleMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
 
@@ -636,11 +620,9 @@ export class AxolotlModel {
     // 1. COZY HOODIE (Mikina — Casual)
     // -------------------------------------------------------------------------
     const hoodieBody = new THREE.Group();
-    const hoodieMat = new THREE.MeshPhysicalMaterial({
+    const hoodieMat = new THREE.MeshStandardMaterial({
       color: 0x7be0d0,
-      roughness: 0.65,
-      sheen: 0.6,
-      sheenColor: new THREE.Color(0xe6fffa)
+      roughness: 0.65
     });
     const creamRibMat = new THREE.MeshStandardMaterial({ color: 0xfef9f0, roughness: 0.72 });
 
@@ -710,13 +692,11 @@ export class AxolotlModel {
     // 2. DENIM OVERALLS (Lacláče — Casual)
     // -------------------------------------------------------------------------
     const overallsBody = new THREE.Group();
-    const teeMat = new THREE.MeshPhysicalMaterial({ color: 0xffe4d6, roughness: 0.6, sheen: 0.35 });
+    const teeMat = new THREE.MeshStandardMaterial({ color: 0xffe4d6, roughness: 0.6 });
     const stripeMat = new THREE.MeshStandardMaterial({ color: 0xfb923c, roughness: 0.6 });
-    const denimMat = new THREE.MeshPhysicalMaterial({
+    const denimMat = new THREE.MeshStandardMaterial({
       color: 0x4b83d6,
-      roughness: 0.74,
-      sheen: 0.35,
-      sheenColor: new THREE.Color(0xbfdbfe)
+      roughness: 0.74
     });
     const brassMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.72, roughness: 0.25 });
 
@@ -807,11 +787,9 @@ export class AxolotlModel {
     // -------------------------------------------------------------------------
     const sunBody = new THREE.Group();
     const floralTex = makeFloralSundressTexture();
-    const sunMat = new THREE.MeshPhysicalMaterial({
+    const sunMat = new THREE.MeshStandardMaterial({
       map: floralTex,
       roughness: 0.48,
-      sheen: 0.45,
-      sheenColor: new THREE.Color(0xfff1f2),
       side: THREE.DoubleSide
     });
     const laceMat = new THREE.MeshStandardMaterial({ color: 0xfffaf5, roughness: 0.55 });
@@ -853,7 +831,7 @@ export class AxolotlModel {
     }
 
     // Sunny butter-yellow ribbon sash + sculpted bow
-    const yellowMat = new THREE.MeshPhysicalMaterial({ color: 0xfde047, roughness: 0.35, sheen: 0.5 });
+    const yellowMat = new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.35 });
     const sunSash = new THREE.Mesh(new THREE.TorusGeometry(0.362, 0.028, 10, 32), yellowMat);
     sunSash.rotation.x = Math.PI / 2;
     sunSash.position.y = 0.54;
@@ -871,25 +849,19 @@ export class AxolotlModel {
     //    ZERO flying saucer, ZERO weird white head ring!
     // -------------------------------------------------------------------------
     const wedBody = new THREE.Group();
-    const satinMat = new THREE.MeshPhysicalMaterial({
+    const satinMat = new THREE.MeshStandardMaterial({
       color: 0xfef4ea,
       roughness: 0.34,
-      clearcoat: 0.38,
-      sheen: 0.75,
-      sheenColor: new THREE.Color(0xffe4ef),
       side: THREE.DoubleSide
     });
-    const roseRibbonMat = new THREE.MeshPhysicalMaterial({
+    const roseRibbonMat = new THREE.MeshStandardMaterial({
       color: 0xf48fb1,
-      roughness: 0.32,
-      sheen: 0.65,
-      sheenColor: new THREE.Color(0xffffff)
+      roughness: 0.32
     });
-    const pearlMat = new THREE.MeshPhysicalMaterial({
+    const pearlMat = new THREE.MeshStandardMaterial({
       color: 0xfffdf9,
       roughness: 0.14,
-      metalness: 0.12,
-      clearcoat: 0.9
+      metalness: 0.12
     });
 
     // Fitted ivory satin bodice hugging upper upright torso
@@ -976,7 +948,7 @@ export class AxolotlModel {
     wedHead.add(tiaraArch);
 
     // 3 tiny pastel rosebuds + 5 pearls crowning the tiara
-    const roseMat = new THREE.MeshPhysicalMaterial({ color: 0xf9a8d4, roughness: 0.4, sheen: 0.5 });
+    const roseMat = new THREE.MeshStandardMaterial({ color: 0xf9a8d4, roughness: 0.4 });
     for (let i = 0; i < 5; i++) {
       const pt = tiaraCurve.getPoint(0.15 + i * 0.175);
       const gem = new THREE.Mesh(
@@ -988,7 +960,7 @@ export class AxolotlModel {
     }
 
     // Soft sheer pleated tulle veil draping gracefully down the BACK of head & shoulders
-    const veilMat = new THREE.MeshPhysicalMaterial({
+    const veilMat = new THREE.MeshStandardMaterial({
       color: 0xfffaff,
       roughness: 0.3,
       transparent: true,
@@ -1023,16 +995,13 @@ export class AxolotlModel {
     // 5. FORMAL TUXEDO (Slavnostní oblek — Wedding)
     // -------------------------------------------------------------------------
     const tuxBody = new THREE.Group();
-    const suitMat = new THREE.MeshPhysicalMaterial({
+    const suitMat = new THREE.MeshStandardMaterial({
       color: 0x263147,
-      roughness: 0.54,
-      sheen: 0.4,
-      sheenColor: new THREE.Color(0x64748b)
+      roughness: 0.54
     });
-    const lapelMat = new THREE.MeshPhysicalMaterial({
+    const lapelMat = new THREE.MeshStandardMaterial({
       color: 0x161d2b,
-      roughness: 0.28,
-      clearcoat: 0.35
+      roughness: 0.28
     });
     const shirtMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 });
 
@@ -1093,14 +1062,11 @@ export class AxolotlModel {
     // 6. HALLOWEEN PUMPKIN COSTUME (Dýňový kostým)
     // -------------------------------------------------------------------------
     const pumpBody = new THREE.Group();
-    const pumpMat = new THREE.MeshPhysicalMaterial({
+    const pumpMat = new THREE.MeshStandardMaterial({
       color: 0xf97316,
-      roughness: 0.42,
-      clearcoat: 0.25,
-      sheen: 0.38,
-      sheenColor: new THREE.Color(0xfed7aa)
+      roughness: 0.42
     });
-    const leafMat = new THREE.MeshPhysicalMaterial({ color: 0x22c55e, roughness: 0.48, sheen: 0.3 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.48 });
     const faceMat = new THREE.MeshBasicMaterial({ color: 0x3b1d0a });
 
     // Plump 10-ribbed 3D pumpkin tunic hugging torso
@@ -1175,11 +1141,9 @@ export class AxolotlModel {
     // 7. WIZARD / WITCH ROBE (Čarodějnický plášť — Halloween)
     // -------------------------------------------------------------------------
     const wizBody = new THREE.Group();
-    const robeMat = new THREE.MeshPhysicalMaterial({
+    const robeMat = new THREE.MeshStandardMaterial({
       color: 0x4c1d95,
       roughness: 0.46,
-      sheen: 0.6,
-      sheenColor: new THREE.Color(0xc4b5fd),
       side: THREE.DoubleSide
     });
     const wizGoldMat = new THREE.MeshStandardMaterial({
@@ -1259,13 +1223,11 @@ export class AxolotlModel {
     // 8. BAT COSTUME (Netopýří kostým — Halloween)
     // -------------------------------------------------------------------------
     const batBody = new THREE.Group();
-    const batMat = new THREE.MeshPhysicalMaterial({
+    const batMat = new THREE.MeshStandardMaterial({
       color: 0x3b1759,
-      roughness: 0.55,
-      sheen: 0.55,
-      sheenColor: new THREE.Color(0xa855f7)
+      roughness: 0.55
     });
-    const batBellyMat = new THREE.MeshPhysicalMaterial({ color: 0xc4b5fd, roughness: 0.58, sheen: 0.4 });
+    const batBellyMat = new THREE.MeshStandardMaterial({ color: 0xc4b5fd, roughness: 0.58 });
 
     const onesie = new THREE.Mesh(
       new THREE.LatheGeometry(
@@ -1411,7 +1373,7 @@ export class AxolotlModel {
     // 5. Cool Sunglasses
     const sunGroup = new THREE.Group();
     const frameMat = new THREE.MeshStandardMaterial({ color: 0xec4899, roughness: 0.28 });
-    const lensMat = new THREE.MeshPhysicalMaterial({ color: 0x1e1b4b, roughness: 0.08, clearcoat: 1.0 });
+    const lensMat = new THREE.MeshStandardMaterial({ color: 0x1e1b4b, roughness: 0.08 });
     for (const s of [-1, 1]) {
       const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.032, 20), lensMat);
       lens.rotation.x = Math.PI / 2;
@@ -1431,7 +1393,7 @@ export class AxolotlModel {
     // 6. Swim Goggles
     const gogGroup = new THREE.Group();
     const gogMat = new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.25 });
-    const gogGlass = new THREE.MeshPhysicalMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.65, roughness: 0.08 });
+    const gogGlass = new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.65, roughness: 0.08 });
     for (const s of [-1, 1]) {
       const rim = new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.024, 10, 22), gogMat);
       rim.position.set(s * 0.175, 0.03, 0.445);
@@ -1445,7 +1407,7 @@ export class AxolotlModel {
 
     // 7. Cozy Knitted Scarf (neck)
     const scarfGroup = new THREE.Group();
-    const scarfMat = new THREE.MeshPhysicalMaterial({ color: 0xfb7185, roughness: 0.72, sheen: 0.5 });
+    const scarfMat = new THREE.MeshStandardMaterial({ color: 0xfb7185, roughness: 0.72 });
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.068, 14, 28), scarfMat);
     ring.rotation.x = Math.PI / 2;
     ring.position.set(0, 0.80, 0.04);
@@ -1459,7 +1421,7 @@ export class AxolotlModel {
 
     // 8. Cute Rounded Backpack (back)
     const packGroup = new THREE.Group();
-    const packMat = new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, roughness: 0.45, sheen: 0.3 });
+    const packMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.45 });
     const packMain = new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.34, 0.18, 4, 0.065), packMat);
     const packPocket = new THREE.Mesh(
       new RoundedBoxGeometry(0.24, 0.14, 0.07, 4, 0.03),

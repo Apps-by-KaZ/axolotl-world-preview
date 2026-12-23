@@ -1352,3 +1352,27 @@ body,
     padding: 3px 8px;
   }
 }
+
+/* PERF: disable backdrop-filter blur readbacks over live WebGL canvas on mobile/touch GPUs! */
+@media (max-width: 768px), (pointer: coarse) {
+  .brand-pill,
+  .icon-btn,
+  .map-toggle-btn,
+  .pearl-pill,
+  .stars-pill,
+  .bottom-nav,
+  .action-btn,
+  .joystick-base,
+  .map-room-label,
+  .toast-pill,
+  .modal-backdrop {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .brand-pill,
+  .bottom-nav,
+  .joystick-base,
+  .map-room-label {
+    background: rgba(255, 250, 253, 0.94) !important;
+  }
+}
