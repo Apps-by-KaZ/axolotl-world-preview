@@ -8,7 +8,8 @@ import {
   resolveWorldCollision,
   ROOM_META,
   type DoorId,
-  type WorldRefs
+  type WorldRefs,
+  updateMirror
 } from "./WorldBuilder";
 import { addSoftContours } from "./Contours";
 import { ScreenSpaceOutlinePass } from "./OutlinePass";
@@ -94,14 +95,17 @@ const ROOM_EDGES: Record<RoomId, { to: RoomId; via: THREE.Vector3 }[]> = {
   ],
   playroom: [
     { to: "dining", via: new THREE.Vector3(1.15, 0.04, 0) },
-    { to: "bedroom", via: new THREE.Vector3(0, 0.04, -1.1) }
+    { to: "bedroom", via: new THREE.Vector3(0, 0.04, -1.1) },
+    { to: "kumbal", via: new THREE.Vector3(2.45, 0.04, -4.92) }
   ],
+  kumbal: [{ to: "playroom", via: new THREE.Vector3(2.45, 0.04, -4.92) }],
   wardrobe: [{ to: "bedroom", via: new THREE.Vector3(-4.92, 0.04, -2.45) }],
   pool: [{ to: "bathroom", via: new THREE.Vector3(-4.92, 0.04, 2.45) }],
   garden: [{ to: "dining", via: new THREE.Vector3(4.92, 0.04, 2.45) }]
 };
 
 function detectRoomAt(pos: THREE.Vector3): RoomId {
+  if (pos.z < -4.92 && pos.x > -0.2) return "kumbal";
   if (pos.x < -4.92 && pos.z >= 0) return "pool";
   if (pos.x < -4.92) return "wardrobe";
   if (pos.x > 4.92) return "garden";
@@ -454,7 +458,7 @@ export class SceneController {
   }
 
   getProjectedMapRoomPositions(): { id: RoomId; x: number; y: number; visible: boolean }[] {
-    const rooms: RoomId[] = ["bathroom", "dining", "bedroom", "playroom", "wardrobe", "pool", "garden"];
+    const rooms: RoomId[] = ["bathroom", "dining", "bedroom", "playroom", "wardrobe", "pool", "kumbal", "garden"];
     const w = window.innerWidth;
     const h = window.innerHeight;
     this.camera.updateMatrixWorld();
@@ -1329,6 +1333,7 @@ export class SceneController {
     this.world.starsGroup.rotation.y = elapsed * 0.04;
     this.world.cloudsGroup.rotation.y = elapsed * 0.018;
 
+    updateMirror(this.axoPos, dt);
     // Gentle animated water surfaces & floating pool toys!
     this.world.waterMesh.position.y = 0.785 + Math.sin(elapsed * 2.8) * 0.014;
     this.world.poolWaterMesh.position.y = 0.16 + Math.sin(elapsed * 2.4) * 0.016;

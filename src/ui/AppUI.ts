@@ -1,3 +1,4 @@
+import { toggleTvChannel, pokeMirror } from "../scene/WorldBuilder";
 import { t } from "../i18n";
 import {
   ACCESSORIES,
@@ -199,7 +200,7 @@ export class AppUI {
     const tr = t(s.lang);
 
     if (tag === "door_spa") {
-      this.enterRoom("pool");
+      this.enterRoom("kumbal");
       return;
     }
     if (tag === "door_wardrobe") {
@@ -215,6 +216,34 @@ export class AppUI {
       return;
     }
 
+    if (tag === "kumbal_paper") {
+      this.audio.playPop();
+      this.store.addReward(3, 1, { happiness: 5 });
+      this.showToast(s.lang === "en" ? "Crayons & paper! I'm drawing a heart for you! 🖍️💖" : "Pastelky a papíry! Kreslím ti srdíčko! 🖍️💖");
+      return;
+    }
+    if (tag === "kumbal_pc") {
+      this.audio.playPop();
+      this.store.addReward(3, 1, { happiness: 5 });
+      this.showToast(s.lang === "en" ? "Beep boop! The old computer shows bubbles! 💻🫧" : "Píp píp! Na starém počítači plavou bublinky! 💻🫧");
+      return;
+    }
+    if (tag === "bath_mirror") {
+      pokeMirror();
+      this.audio.playPop();
+      this.store.addReward(2, 1, { happiness: 6 });
+      this.showToast(s.lang === "en" ? "We can see each other in the mirror! 💖✨" : "Vidíme se spolu v zrcadle! 💖✨");
+      return;
+    }
+    if (tag === "kitchen_tv") {
+      this.audio.playPop();
+      const ch = toggleTvChannel();
+      this.store.addReward(2, 1, { happiness: ch === 0 ? 6 : 2 });
+      this.showToast(ch === 0
+        ? (s.lang === "en" ? "Yay, my favorite cute show! 💖" : "Jé, můj oblíbený roztomilý pořad! 💖")
+        : (s.lang === "en" ? "Yaaawn... fun for you, boring for an axolotl! 😴" : "Zííív... to baví tebe, pro axolotlíka nuda! 😴"));
+      return;
+    }
     if (tag === "egg" || s.stage === 0) {
       this.handleEggTap();
       return;
@@ -305,6 +334,10 @@ export class AppUI {
   }
 
   private doAction(action: string): void {
+    if (action.startsWith("kumbal_") || action === "kitchen_tv") {
+      this.handleObjectInteract(action);
+      return;
+    }
     const s = this.store.get();
     const tr = t(s.lang);
     if (s.stage === 0) {
@@ -445,7 +478,8 @@ export class AppUI {
       dining: [
         { key: "worm", icon: "worm", label: tr.actions.worm },
         { key: "melon", icon: "melon", label: tr.actions.melon },
-        { key: "banana", icon: "banana", label: tr.actions.banana }
+        { key: "banana", icon: "banana", label: tr.actions.banana },
+        { key: "kitchen_tv", icon: "night", label: s.lang === "en" ? "TV" : "Televize" }
       ],
       bedroom: [
         { key: "night", icon: "night", label: tr.actions.night },
@@ -463,6 +497,10 @@ export class AppUI {
       pool: [
         { key: "swim", icon: "swim", label: tr.actions.swim },
         { key: "splash", icon: "splash", label: tr.actions.splash }
+      ],
+      kumbal: [
+        { key: "kumbal_paper", icon: "school", label: s.lang === "en" ? "Draw" : "Malovat" },
+        { key: "kumbal_pc", icon: "music", label: s.lang === "en" ? "Computer" : "Počítač" }
       ],
       garden: [
         { key: "sandbox", icon: "sandbox", label: tr.actions.sandbox },
@@ -733,6 +771,7 @@ export class AppUI {
       { id: "playroom", icon: "playroom", label: tr.rooms.playroom },
       { id: "wardrobe", icon: "wardrobe", label: tr.rooms.wardrobe, isPreview: true },
       { id: "pool", icon: "pool", label: tr.rooms.pool, isPreview: true },
+      { id: "kumbal", icon: "kumbal", label: tr.rooms.kumbal, isPreview: true },
       { id: "garden", icon: "garden", label: tr.rooms.garden, isPreview: true }
     ];
 
@@ -1066,6 +1105,7 @@ export class AppUI {
       playroom: tr.rooms.playroom,
       wardrobe: tr.rooms.wardrobe,
       pool: tr.rooms.pool,
+      kumbal: tr.rooms.kumbal,
       garden: tr.rooms.garden
     };
     const pts = this.scene.getProjectedMapRoomPositions();

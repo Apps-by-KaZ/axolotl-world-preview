@@ -5,6 +5,7 @@ export type Icon3DKey =
   | "playroom"
   | "wardrobe"
   | "pool"
+  | "kumbal"
   | "garden"
   | "school"
   | "soap"
@@ -69,6 +70,12 @@ const THEMES: Record<Icon3DKey, IconTheme> = {
     g1: "#38bdf8",
     g2: "#0369a1",
     rim: "#e0f2fe",
+    innerSvg: '<path d="M12 40 Q20 34 28 40 T44 40 T54 40 L54 50 L12 50 Z" fill="#bae6fd" opacity="0.9"/><path d="M12 45 Q20 39 28 45 T44 45 T54 45" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="27" r="10" fill="none" stroke="#f472b6" stroke-width="5"/><circle cx="32" cy="27" r="10" fill="none" stroke="#fde047" stroke-width="5" stroke-dasharray="8 8"/>'
+  },
+  kumbal: {
+    g1: "#fbbf24",
+    g2: "#b45309",
+    rim: "#fef3c7",
     innerSvg: '<path d="M12 40 Q20 34 28 40 T44 40 T54 40 L54 50 L12 50 Z" fill="#bae6fd" opacity="0.9"/><path d="M12 45 Q20 39 28 45 T44 45 T54 45" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="27" r="10" fill="none" stroke="#f472b6" stroke-width="5"/><circle cx="32" cy="27" r="10" fill="none" stroke="#fde047" stroke-width="5" stroke-dasharray="8 8"/>'
   },
   garden: {

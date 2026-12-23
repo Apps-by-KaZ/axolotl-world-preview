@@ -20,6 +20,7 @@ export const STRINGS = {
       playroom: "Herna",
       wardrobe: "Šatník",
       pool: "Bazén",
+      kumbal: "Kumbál",
       garden: "Zahrada"
     },
     nav: {
@@ -45,7 +46,7 @@ export const STRINGS = {
       slide: "Skluzavka"
     },
     doors: {
-      door_spa: "Vodní lázně · Brzy! 🫧",
+      door_spa: "Kumbál 📦",
       door_wardrobe: "Šatník · Plánované odemknutí 🔒",
       door_pool: "Plavecký bazén · Plánované odemknutí 🔒",
       door_garden: "Terasa a Zahrada · Plánované odemknutí 🔒"
@@ -205,6 +206,7 @@ export const STRINGS = {
       playroom: "Play",
       wardrobe: "Closet",
       pool: "Pool",
+      kumbal: "Cubby",
       garden: "Garden"
     },
     nav: {
@@ -230,7 +232,7 @@ export const STRINGS = {
       slide: "Slide"
     },
     doors: {
-      door_spa: "Water Spa · Coming Soon! 🫧",
+      door_spa: "Cozy Cubby 📦",
       door_wardrobe: "Walk-in Closet · Planned Unlock 🔒",
       door_pool: "Swimming Pool · Planned Unlock 🔒",
       door_garden: "Terrace & Garden · Planned Unlock 🔒"

@@ -89,6 +89,13 @@ export const ROOM_META: Record<RoomId, RoomMeta> = {
     bounds: { minX: -9.35, maxX: -5.45, minZ: 0.55, maxZ: 4.35 },
     cameraOffset: new THREE.Vector3(-8.85, 3.25, 6.25)
   },
+  kumbal: {
+    id: "kumbal",
+    center: new THREE.Vector3(2.45, 0.5, -7.45),
+    walkSpot: new THREE.Vector3(2.45, 0.04, -6.55),
+    bounds: { minX: 0.6, maxX: 4.3, minZ: -9.25, maxZ: -5.55 },
+    cameraOffset: new THREE.Vector3(4.55, 3.25, -4.35)
+  },
   garden: {
     id: "garden",
     center: new THREE.Vector3(7.5, 0.55, 2.45),
@@ -419,6 +426,8 @@ export function buildWorld(): WorldRefs {
     { minX: -9.25, maxX: -5.55, minZ: -4.3, maxZ: -0.6 }, // Wardrobe
     { minX: -9.35, maxX: -5.45, minZ: 0.55, maxZ: 4.35 }, // Giant Axolotl Pool behind Bathroom fish door
     { minX: -5.85, maxX: -4.05, minZ: 1.75, maxZ: 3.15 }, // Bath <-> Giant Pool (wide open!)
+    { minX: 0.6, maxX: 4.3, minZ: -9.25, maxZ: -5.55 },   // Kumbal (cozy cubby)
+    { minX: 1.75, maxX: 3.15, minZ: -5.85, maxZ: -4.05 }, // Play <-> Kumbal (open doorway)
     { minX: 5.55, maxX: 9.55, minZ: 0.55, maxZ: 4.3 },    // Garden
     { minX: -0.95, maxX: 0.95, minZ: 3.05, maxZ: 4.35 },  // Bath <-> Dining (wide open)
     { minX: -0.95, maxX: 0.95, minZ: -1.85, maxZ: -0.55 }, // Bed <-> Play (wide open)
@@ -444,6 +453,11 @@ export function buildWorld(): WorldRefs {
     { kind: "box", minX: -6.4, maxX: -5.1, minZ: -4.95, maxZ: -3.6 },
     { kind: "circle", x: -6.0, z: -1.05, r: 0.78 },
     { kind: "box", minX: -9.35, maxX: -6.15, minZ: 0.72, maxZ: 4.18 },
+    { kind: "box", minX: 0.6, maxX: 2.35, minZ: -9.4, maxZ: -8.15 },
+    { kind: "box", minX: 2.6, maxX: 4.3, minZ: -9.4, maxZ: -8.15 },
+    { kind: "box", minX: 3.75, maxX: 4.9, minZ: -7.7, maxZ: -6.1 },
+    { kind: "box", minX: 1.6, maxX: 3.6, minZ: 3.85, maxZ: 4.9 },
+    { kind: "box", minX: 2.15, maxX: 3.05, minZ: 0.35, maxZ: 1.0 },
     { kind: "box", minX: 6.25, maxX: 8.65, minZ: 2.65, maxZ: 4.65 },
     { kind: "box", minX: 7.4, maxX: 9.85, minZ: 0.35, maxZ: 2.3 }
   ];
@@ -496,6 +510,7 @@ export function buildWorld(): WorldRefs {
   addIslandSlab(10.5, 10.5, 0, 0);
   addIslandSlab(5.3, 5.3, -7.45, -2.45);
   addIslandSlab(5.4, 5.3, -7.45, 2.45);
+  addIslandSlab(5.3, 5.3, 2.45, -7.45);
   addIslandSlab(5.5, 5.3, 7.55, 2.45, 0x86c879);
 
   const cloudBaseMat = new THREE.MeshStandardMaterial({ color: 0xf4ece4, roughness: 0.92, transparent: true, opacity: 0.84 });
@@ -539,6 +554,7 @@ export function buildWorld(): WorldRefs {
   makeFloor(2.45, -2.45, 4.9, 4.9, new THREE.MeshStandardMaterial({ map: playWood.map, bumpMap: playWood.bumpMap, bumpScale: 0.015, roughness: 0.62 }), "playroom");
   makeFloor(-7.4, -2.45, 4.95, 4.9, new THREE.MeshStandardMaterial({ map: wardrobeWood.map, bumpMap: wardrobeWood.bumpMap, bumpScale: 0.015, roughness: 0.52 }), "wardrobe");
   makeFloor(-7.4, 2.45, 4.95, 4.9, new THREE.MeshStandardMaterial({ map: poolTiles.map, bumpMap: poolTiles.bumpMap, bumpScale: 0.02, roughness: 0.28 }), "pool");
+  makeFloor(2.45, -7.4, 4.9, 4.95, new THREE.MeshStandardMaterial({ map: playWood.map, bumpMap: playWood.bumpMap, bumpScale: 0.015, roughness: 0.6, color: 0xffe9d6 }), "kumbal");
   makeFloor(5.95, 2.45, 2.05, 4.9, new THREE.MeshStandardMaterial({ map: terraceWood.map, bumpMap: terraceWood.bumpMap, bumpScale: 0.02, roughness: 0.6 }), "garden");
   makeFloor(8.5, 2.45, 3.1, 4.9, new THREE.MeshStandardMaterial({ color: 0x7bc96f, roughness: 0.88 }), "garden");
 
@@ -621,7 +637,8 @@ export function buildWorld(): WorldRefs {
   makeCutawayWall(4.95, 0.65, 0.20, -7.4, 4.92, creamTrimMat, 0.45);
   makeCutawayWall(0.22, 1.9, 1.65, -4.92, -4.08, starWallMat, 0.85);
   makeCutawayWall(0.22, 1.9, 1.65, -4.92, -0.82, starWallMat, 0.85);
-  makeCutawayWall(4.95, 1.95, 0.22, 2.45, -4.92, dotWallMat, 0.9);
+  makeCutawayWall(1.65, 1.95, 0.22, 0.82, -4.92, dotWallMat, 0.9);
+  makeCutawayWall(1.65, 1.95, 0.22, 4.08, -4.92, dotWallMat, 0.9);
   makeCutawayWall(0.22, 1.85, 1.65, 4.92, 0.82, wainscotWallMat, 0.8);
   makeCutawayWall(0.22, 1.85, 1.65, 4.92, 4.08, wainscotWallMat, 0.8);
   makeCutawayWall(0.20, 1.85, 4.9, 4.92, -2.45, dotWallMat, 0.85);
@@ -631,10 +648,14 @@ export function buildWorld(): WorldRefs {
   makeCutawayWall(4.95, 0.85, 0.20, -7.4, 0.0, creamTrimMat, 0.45);
 
 
+  makeCutawayWall(4.95, 2.05, 0.22, 2.45, -9.85, starWallMat, 1.0);
+  makeCutawayWall(0.22, 1.95, 4.95, 0.0, -7.4, starWallMat, 0.85);
+  makeCutawayWall(0.22, 1.95, 4.95, 4.92, -7.4, starWallMat, 0.85);
+
   // Soft rounded corner posts at main outer corners so walls join seamlessly!
   const cornerPosts: [number, number, number][] = [
     [-4.92, 4.92, 1.9], [4.92, 4.92, 1.9], [-4.92, -4.92, 2.0], [4.92, -4.92, 2.0],
-    [-9.85, -4.92, 2.05], [-9.85, 4.92, 1.95]
+    [-9.85, -4.92, 2.05], [-9.85, 4.92, 1.95], [0, -9.85, 2.05], [4.92, -9.85, 2.05]
   ];
   for (const [px, pz, ph] of cornerPosts) {
     const p = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, ph, 16), creamTrimMat);
@@ -662,12 +683,21 @@ export function buildWorld(): WorldRefs {
   doorGarden.rotation.y = -Math.PI / 2;
   root.add(doorGarden);
 
+  // Cute pastel open doorway back on the Playroom north wall, leading into the cozy Kumbal!
+  const doorMystery = buildExpansionDoor("door_spa", 0xf9a8d4, "⭐", "#fce7f3", "#fbcfe8");
+  doorMystery.position.set(2.45, 0.04, -4.92);
+  doorMystery.userData.mystery = true;
+  root.add(doorMystery);
+  cutawayWalls.push({ group: doorMystery, ax: 1.75, az: -4.92, bx: 3.15, bz: -4.92, overviewScale: 1.0 });
+
   const doors: Record<DoorId, THREE.Group> = {
-    door_spa: doorPool,
+    door_spa: doorMystery,
     door_wardrobe: doorWardrobe,
     door_pool: doorPool,
     door_garden: doorGarden
   };
+  buildKumbalAndKitchenTv(root);
+
 
   const brassMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.22, metalness: 0.82 });
   const silverMat = new THREE.MeshStandardMaterial({ color: 0xd8e0ea, roughness: 0.18, metalness: 0.88 });
@@ -2318,4 +2348,220 @@ export function buildWorld(): WorldRefs {
     ambientMotes,
     doors
   };
+}
+
+
+// ========================================================
+// KUMBAL (cozy cubby behind the Playroom) + KITCHEN SOFA & LITTLE TV
+// ========================================================
+let tvChannel = 0;
+let tvCanvas: HTMLCanvasElement | null = null;
+let tvTexture: THREE.CanvasTexture | null = null;
+
+function drawTv(): void {
+  if (!tvCanvas || !tvTexture) return;
+  const c = tvCanvas.getContext("2d");
+  if (!c) return;
+  const w = tvCanvas.width, h = tvCanvas.height;
+  if (tvChannel === 0) {
+    const g = c.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, "#fbcfe8"); g.addColorStop(1, "#99f6e4");
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    c.fillStyle = "#f9a8d4";
+    c.beginPath(); c.ellipse(w / 2, h * 0.58, 52, 34, 0, 0, Math.PI * 2); c.fill();
+    for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) {
+      c.fillStyle = "#f472b6";
+      c.beginPath(); c.ellipse(w / 2 + sx * (54 + k * 4), h * 0.44 + k * 12, 14, 5, sx * (0.5 - k * 0.4), 0, Math.PI * 2); c.fill();
+    }
+    c.fillStyle = "#1f2937";
+    c.beginPath(); c.arc(w / 2 - 18, h * 0.54, 5, 0, Math.PI * 2); c.arc(w / 2 + 18, h * 0.54, 5, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = "#1f2937"; c.lineWidth = 3;
+    c.beginPath(); c.arc(w / 2, h * 0.6, 10, 0.2, Math.PI - 0.2); c.stroke();
+    c.font = "26px sans-serif"; c.fillText("💖", 22, 40); c.fillText("🫧", w - 52, 46); c.fillText("💖", w - 60, h - 20);
+    c.fillStyle = "#be185d"; c.font = "bold 18px sans-serif"; c.textAlign = "center";
+    c.fillText("Pořad pro axolotlíka", w / 2, h - 12); c.textAlign = "left";
+  } else {
+    c.fillStyle = "#312e81"; c.fillRect(0, 0, w, h);
+    c.fillStyle = "#fde68a";
+    for (let k = 0; k < 18; k++) { c.fillRect((k * 53) % w, (k * 37) % (h - 40), 3, 3); }
+    c.font = "40px sans-serif"; c.fillText("🚀", 30, 90); c.fillText("🦄", w - 90, 80); c.fillText("🌈", w / 2 - 22, 70);
+    c.fillStyle = "#facc15"; c.font = "bold 22px sans-serif"; c.textAlign = "center";
+    c.fillText("Pořad pro tebe!", w / 2, h - 34);
+    c.fillStyle = "#a5f3fc"; c.font = "14px sans-serif";
+    c.fillText("dobrodružství ve hvězdách ✨", w / 2, h - 12); c.textAlign = "left";
+  }
+  tvTexture.needsUpdate = true;
+}
+
+/** Switches the kitchen TV between the axolotl show (0) and the kid show (1). */
+export function toggleTvChannel(): number {
+  tvChannel = tvChannel === 0 ? 1 : 0;
+  drawTv();
+  return tvChannel;
+}
+
+let mirrorState: { emptyTex: THREE.Texture; togetherTex: THREE.Texture; showing: boolean; glass: THREE.Mesh | null } | null = null;
+const MIRROR_POS = new THREE.Vector3(-4.25, 0, 0.16);
+let mirrorTapTimer = 0;
+/** Mirror is empty glass unless the axolotl is close (or it was just tapped). */
+export function updateMirror(axoPos: THREE.Vector3, dt: number): void {
+  if (!mirrorState || !mirrorState.glass) return;
+  mirrorTapTimer = Math.max(0, mirrorTapTimer - dt);
+  const near = Math.hypot(axoPos.x - MIRROR_POS.x, axoPos.z - MIRROR_POS.z) < 2.2 || mirrorTapTimer > 0;
+  if (near !== mirrorState.showing) {
+    mirrorState.showing = near;
+    (mirrorState.glass.material as THREE.MeshBasicMaterial).map = near ? mirrorState.togetherTex : mirrorState.emptyTex;
+    (mirrorState.glass.material as THREE.MeshBasicMaterial).needsUpdate = true;
+  }
+}
+export function pokeMirror(): void { mirrorTapTimer = 4; }
+
+function tagAll(obj: THREE.Object3D, tag: string): void {
+  obj.userData.interact = tag;
+  obj.traverse((o) => { o.userData.interact = tag; if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+}
+
+function rbox(w: number, h: number, d: number, color: number, x: number, y: number, z: number, r = 0.03): THREE.Mesh {
+  const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 1, Math.min(r, w / 2.2, h / 2.2, d / 2.2)), new THREE.MeshStandardMaterial({ color, roughness: 0.55 }));
+  m.position.set(x, y, z);
+  return m;
+}
+
+function buildKumbalAndKitchenTv(root: THREE.Group): void {
+  // ---- Drawing desk with papers & crayons ----
+  const desk = new THREE.Group();
+  desk.add(rbox(1.6, 0.08, 0.9, 0xf5d0a9, 1.5, 0.72, -8.75));
+  for (const [lx, lz] of [[0.8, -9.1], [2.2, -9.1], [0.8, -8.4], [2.2, -8.4]]) desk.add(rbox(0.08, 0.7, 0.08, 0xe0b084, lx, 0.36, lz));
+  const paperColors = [0xffffff, 0xfef9c3, 0xfce7f3, 0xe0f2fe];
+  paperColors.forEach((pc, k) => {
+    const p = rbox(0.5, 0.012, 0.36, pc, 1.1 + k * 0.02, 0.77 + k * 0.014, -8.7 + k * 0.015, 0.004);
+    p.rotation.y = k * 0.12;
+    desk.add(p);
+  });
+  const sheet = rbox(0.48, 0.012, 0.36, 0xffffff, 1.8, 0.775, -8.65, 0.004);
+  sheet.rotation.y = -0.2;
+  desk.add(sheet);
+  const heart = new THREE.Mesh(new THREE.CircleGeometry(0.07, 16), new THREE.MeshStandardMaterial({ color: 0xf472b6 }));
+  heart.rotation.x = -Math.PI / 2; heart.position.set(1.8, 0.784, -8.65);
+  desk.add(heart);
+  [0xef4444, 0xf59e0b, 0x22c55e, 0x3b82f6, 0xa855f7, 0xec4899].forEach((cc, k) => {
+    const cr = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.22, 8), new THREE.MeshStandardMaterial({ color: cc, roughness: 0.4 }));
+    cr.rotation.z = Math.PI / 2; cr.rotation.y = k * 0.25;
+    cr.position.set(2.05, 0.79, -8.95 + k * 0.05);
+    desk.add(cr);
+  });
+  tagAll(desk, "kumbal_paper");
+  root.add(desk);
+
+  // ---- Old chunky retro CRT computer ----
+  const pc = new THREE.Group();
+  pc.add(rbox(1.5, 0.08, 0.9, 0xd6c7b0, 3.45, 0.72, -8.75));
+  for (const [lx, lz] of [[2.8, -9.1], [4.1, -9.1], [2.8, -8.4], [4.1, -8.4]]) pc.add(rbox(0.08, 0.7, 0.08, 0xbfae95, lx, 0.36, lz));
+  pc.add(rbox(0.66, 0.56, 0.6, 0xe7dcc4, 3.45, 1.06, -8.95, 0.08));
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.38), new THREE.MeshStandardMaterial({ color: 0x99f6e4, emissive: 0x5eead4, emissiveIntensity: 0.7 }));
+  screen.position.set(3.45, 1.08, -8.645);
+  pc.add(screen);
+  pc.add(rbox(0.6, 0.04, 0.22, 0xf5f0e6, 3.45, 0.78, -8.45, 0.015));
+  pc.add(rbox(0.12, 0.04, 0.16, 0xf5f0e6, 3.95, 0.78, -8.45, 0.015));
+  tagAll(pc, "kumbal_pc");
+  root.add(pc);
+
+  // ---- Cozy storage shelves & boxes ----
+  const shelf = new THREE.Group();
+  shelf.add(rbox(0.5, 1.5, 1.4, 0xf3d9b1, 4.45, 0.75, -6.9));
+  [[0xfca5a5, 0.32], [0x93c5fd, 0.82], [0xfde68a, 1.3]].forEach(([cc, y], k) => {
+    shelf.add(rbox(0.4, 0.34, 0.5, cc as number, 4.3, y as number, -7.2 + (k % 2) * 0.55, 0.05));
+  });
+  shelf.add(rbox(0.6, 0.45, 0.55, 0xd4a373, 0.95, 0.24, -6.3, 0.05));
+  shelf.add(rbox(0.5, 0.35, 0.45, 0xe9c46a, 0.95, 0.66, -6.3, 0.05));
+  tagAll(shelf, "kumbal_paper");
+  root.add(shelf);
+
+  // ---- Medium cute Bathroom mirror (girl + axolotl see each other) ----
+  const mc = document.createElement("canvas");
+  mc.width = 256; mc.height = 320;
+  const m = mc.getContext("2d");
+  if (m) {
+    const bg = m.createLinearGradient(0, 0, 0, 320);
+    bg.addColorStop(0, "#e0f2fe"); bg.addColorStop(1, "#fce7f3");
+    m.fillStyle = bg; m.fillRect(0, 0, 256, 320);
+    // pink axolotl reflection (YOU are the axolotl!)
+    m.save(); m.translate(128, 175); m.scale(1.7, 1.7); m.translate(-195, -250);
+    m.fillStyle = "#f9a8d4";
+    m.beginPath(); m.ellipse(195, 250, 42, 30, 0, 0, Math.PI * 2); m.fill();
+    m.fillStyle = "#f472b6";
+    for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) { m.beginPath(); m.ellipse(195 + sx * (44 + k * 2), 232 + k * 10, 12, 4, sx * (0.5 - k * 0.4), 0, Math.PI * 2); m.fill(); }
+    m.fillStyle = "#1f2937";
+    m.beginPath(); m.arc(181, 246, 4.5, 0, Math.PI * 2); m.arc(209, 246, 4.5, 0, Math.PI * 2); m.fill();
+    m.strokeStyle = "#1f2937"; m.lineWidth = 2.5;
+    m.beginPath(); m.arc(195, 254, 8, 0.2, Math.PI - 0.2); m.stroke();
+    m.restore();
+    m.font = "26px sans-serif"; m.fillText("💖", 190, 60); m.fillText("✨", 30, 60); m.fillText("✨", 200, 290);
+  }
+  const mTex = new THREE.CanvasTexture(mc);
+  mTex.colorSpace = THREE.SRGBColorSpace;
+  const ec = document.createElement("canvas");
+  ec.width = 128; ec.height = 160;
+  const e = ec.getContext("2d");
+  if (e) {
+    const eg = e.createLinearGradient(0, 0, 128, 160);
+    eg.addColorStop(0, "#f0f9ff"); eg.addColorStop(0.5, "#e0f2fe"); eg.addColorStop(1, "#fdf2f8");
+    e.fillStyle = eg; e.fillRect(0, 0, 128, 160);
+    // reflection of the opposite bathroom wall: pastel tiles + aqua wave band
+    e.strokeStyle = "rgba(125,211,252,0.35)"; e.lineWidth = 1;
+    for (let y = 100; y < 160; y += 14) { e.beginPath(); e.moveTo(0, y); e.lineTo(128, y); e.stroke(); }
+    for (let x = 0; x < 128; x += 16) { e.beginPath(); e.moveTo(x, 100); e.lineTo(x, 160); e.stroke(); }
+    e.fillStyle = "rgba(56,189,248,0.35)";
+    e.beginPath(); e.moveTo(0, 96);
+    for (let x = 0; x <= 128; x += 8) e.lineTo(x, 92 + Math.sin(x / 10) * 4);
+    e.lineTo(128, 100); e.lineTo(0, 100); e.fill();
+    e.fillStyle = "rgba(255,255,255,0.75)";
+    e.beginPath(); e.moveTo(20, 60); e.lineTo(55, 20); e.lineTo(65, 20); e.lineTo(30, 60); e.fill();
+    e.beginPath(); e.moveTo(40, 80); e.lineTo(80, 35); e.lineTo(86, 35); e.lineTo(46, 80); e.fill();
+  }
+  const emptyTex = new THREE.CanvasTexture(ec);
+  emptyTex.colorSpace = THREE.SRGBColorSpace;
+  mirrorState = { emptyTex, togetherTex: mTex, showing: false, glass: null };
+  const mirror = new THREE.Group();
+  const mFrame = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.06, 32), new THREE.MeshStandardMaterial({ color: 0xfbcfe8, roughness: 0.4 }));
+  mFrame.scale.set(1, 1, 1.25); mFrame.rotation.x = Math.PI / 2; mFrame.rotation.y = Math.PI / 2;
+  mirror.add(mFrame);
+  const glass = new THREE.Mesh(new THREE.CircleGeometry(0.34, 32), new THREE.MeshBasicMaterial({ map: emptyTex }));
+  mirrorState.glass = glass;
+  glass.scale.set(1, 1.25, 1); glass.position.z = 0.035;
+  mirror.add(glass);
+  mirror.position.set(-4.25, 1.25, 0.16);
+  tagAll(mirror, "bath_mirror");
+  root.add(mirror);
+
+  // ---- Kitchen cozy sofa (gauc) ----
+  const sofa = new THREE.Group();
+  sofa.add(rbox(1.9, 0.36, 0.85, 0xf9a8d4, 2.6, 0.26, 4.4, 0.12));
+  sofa.add(rbox(1.9, 0.6, 0.25, 0xf472b6, 2.6, 0.62, 4.75, 0.1));
+  sofa.add(rbox(0.25, 0.5, 0.85, 0xf472b6, 1.72, 0.45, 4.4, 0.1));
+  sofa.add(rbox(0.25, 0.5, 0.85, 0xf472b6, 3.48, 0.45, 4.4, 0.1));
+  sofa.add(rbox(0.38, 0.3, 0.12, 0x99f6e4, 2.1, 0.58, 4.55, 0.06));
+  sofa.add(rbox(0.38, 0.3, 0.12, 0xfde68a, 3.1, 0.58, 4.55, 0.06));
+  sofa.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  root.add(sofa);
+
+  // ---- Little pastel TV on a stand ----
+  tvCanvas = document.createElement("canvas");
+  tvCanvas.width = 256; tvCanvas.height = 192;
+  tvTexture = new THREE.CanvasTexture(tvCanvas);
+  tvTexture.colorSpace = THREE.SRGBColorSpace;
+  drawTv();
+  const tv = new THREE.Group();
+  tv.add(rbox(0.8, 0.5, 0.5, 0xc4b5fd, 2.6, 0.25, 0.68, 0.06));
+  tv.add(rbox(0.74, 0.56, 0.36, 0x7dd3fc, 2.6, 0.8, 0.68, 0.08));
+  const tvScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.44), new THREE.MeshBasicMaterial({ map: tvTexture }));
+  tvScreen.position.set(2.6, 0.8, 0.865);
+  tv.add(tvScreen);
+  for (const sx of [-1, 1]) {
+    const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.32, 6), new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.6, roughness: 0.3 }));
+    ant.position.set(2.6 + sx * 0.1, 1.2, 0.68); ant.rotation.z = -sx * 0.45;
+    tv.add(ant);
+  }
+  tagAll(tv, "kitchen_tv");
+  root.add(tv);
 }

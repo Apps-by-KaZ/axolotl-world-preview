@@ -7,6 +7,7 @@ export type RoomId =
   | "playroom"
   | "wardrobe"
   | "pool"
+  | "kumbal"
   | "garden";
 
 export type TimeOfDay = "day" | "night";
