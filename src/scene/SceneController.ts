@@ -51,7 +51,7 @@ interface SlideAnim {
 // Exact deterministic fixed Bird's-Eye Map pose (shows all 7 rooms + lush garden!)
 export const MAP_CAM_POS = new THREE.Vector3(0.1, 15.8, 13.8);
 export const MAP_CAM_TARGET = new THREE.Vector3(0.0, 0.35, 0.25);
-const WALK_TARGET_Y = 0.85;
+const WALK_TARGET_Y = 0.62;
 const DEFAULT_WALK_OFFSET = new THREE.Vector3(0.22, 1.55, 4.15);
 const OVERVIEW_CAM = MAP_CAM_POS;
 const OVERVIEW_TARGET = MAP_CAM_TARGET;
@@ -337,6 +337,7 @@ export class SceneController {
     this.axolotl.root.position.copy(this.axoPos);
     addSoftContours(this.axolotl.root);
     this.scene.add(this.axolotl.root);
+    (window as unknown as Record<string, unknown>).__axoTest = { axolotl: this.axolotl, focusRoom: this.focusRoom.bind(this) };
 
     this.effects = new EffectsManager();
     this.scene.add(this.effects.group);

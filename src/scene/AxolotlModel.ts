@@ -268,8 +268,10 @@ export class AxolotlModel {
   private tailGroup = new THREE.Group();
   private leftGills: THREE.Group[] = [];
   private rightGills: THREE.Group[] = [];
-  private paws: THREE.Mesh[] = []; // [leftArm, rightArm, leftFoot, rightFoot]
-  private eyelids: THREE.Mesh[] = [];
+  // Four-legged chibi paws pivoted at shoulder/hip: [frontLeft, frontRight, backLeft, backRight]
+  private paws: THREE.Group[] = [];
+  private eyeOpenGroups: THREE.Group[] = [];
+  private eyeClosedGroups: THREE.Group[] = [];
 
   private bodyMat: THREE.MeshStandardMaterial;
   private bellyMat: THREE.MeshStandardMaterial;
@@ -282,24 +284,29 @@ export class AxolotlModel {
   private ambientSparkles: AmbientSparkle[] = [];
 
   private isRainbow = false;
-  private targetScale = 0.84;
-  private currentScale = 0.84;
+  private targetScale = 0.88;
+  private currentScale = 0.88;
 
   private blinkTimer = 3.0;
   private blinkDuration = 0;
+  forceBlink: boolean | null = null;
 
   mood: AxolotlMood = "idle";
   private moodTimer = 0;
   private twirlProgress = 0;
 
+  // Shared horizontal four-legged torso alignment so every outfit hugs the body cleanly
+  private static readonly TORSO_POS = new THREE.Vector3(0, 0.36, -0.02);
+  private static readonly TORSO_ROT_X = Math.PI / 2 - 0.16;
+
   constructor() {
-    // Soft grounded contact shadow
+    // Soft grounded contact shadow elongated to match four-legged posture
     const shadow = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.48, 1.48),
-      new THREE.MeshBasicMaterial({ map: makeSoftShadowTexture(), transparent: true, depthWrite: false, opacity: 0.90 })
+      new THREE.PlaneGeometry(1.55, 1.85),
+      new THREE.MeshBasicMaterial({ map: makeSoftShadowTexture(), transparent: true, depthWrite: false, opacity: 0.88 })
     );
     shadow.rotation.x = -Math.PI / 2;
-    shadow.position.y = 0.015;
+    shadow.position.set(0, 0.015, -0.04);
     shadow.userData.noContour = true;
     this.root.add(shadow);
 
@@ -340,78 +347,58 @@ export class AxolotlModel {
     });
 
     // =========================================================================
-    // ADORABLE UPRIGHT CHIBI-PLUSHIE PEAR BODY (Sanrio / Animal Crossing style)
+    // ADORABLE FOUR-LEGGED CHIBI-PLUSHIE HORIZONTAL TORSO
     // =========================================================================
-    const torsoProfile = [
-      new THREE.Vector2(0.0, 0.14),
-      new THREE.Vector2(0.19, 0.16),
-      new THREE.Vector2(0.32, 0.26),
-      new THREE.Vector2(0.37, 0.40),
-      new THREE.Vector2(0.34, 0.56),
-      new THREE.Vector2(0.28, 0.70),
-      new THREE.Vector2(0.22, 0.81),
-      new THREE.Vector2(0.0, 0.85)
-    ];
-    const torsoGeo = new THREE.LatheGeometry(torsoProfile, 36);
-    torsoGeo.scale(1.0, 1.0, 0.96);
-    const torso = new THREE.Mesh(torsoGeo, this.bodyMat);
+    const torso = this.makeTorsoShell(
+      [
+        [0.0, -0.39],
+        [0.14, -0.36],
+        [0.23, -0.26],
+        [0.275, -0.10],
+        [0.275, 0.06],
+        [0.255, 0.20],
+        [0.21, 0.31],
+        [0.16, 0.37],
+        [0.0, 0.39]
+      ],
+      36,
+      this.bodyMat
+    );
     torso.castShadow = true;
     torso.receiveShadow = true;
     torso.userData.interact = "axolotl";
     this.bodyPivot.add(torso);
 
-    // Plump soft cream tummy patch
-    const bellyGeo = new THREE.SphereGeometry(0.26, 24, 20);
-    bellyGeo.scale(0.88, 1.02, 0.44);
+    // Soft cream tummy patch hugging the underside & front chest
+    const bellyGeo = new THREE.SphereGeometry(0.24, 24, 20);
+    bellyGeo.scale(0.92, 0.56, 1.32);
     const belly = new THREE.Mesh(bellyGeo, this.bellyMat);
-    belly.position.set(0, 0.45, 0.24);
+    belly.position.set(0, 0.235, 0.02);
+    belly.rotation.x = -0.16;
     this.bodyPivot.add(belly);
 
-    // 2 cute stubby little arms (paws[0], paws[1])
-    const armGeo = new THREE.CapsuleGeometry(0.082, 0.15, 10, 16);
-    const leftArm = new THREE.Mesh(armGeo, this.bodyMat);
-    leftArm.position.set(-0.34, 0.63, 0.08);
-    leftArm.rotation.set(-0.22, 0, 0.58);
-    leftArm.castShadow = true;
-    this.bodyPivot.add(leftArm);
+    // 4 Cute Stubby Rounded Legs with Tiny Toes (2 front + 2 back)
+    const frontLeft = this.makeAxolotlLeg(true, -1);
+    const frontRight = this.makeAxolotlLeg(true, 1);
+    const backLeft = this.makeAxolotlLeg(false, -1);
+    const backRight = this.makeAxolotlLeg(false, 1);
+    this.bodyPivot.add(frontLeft, frontRight, backLeft, backRight);
+    this.paws = [frontLeft, frontRight, backLeft, backRight];
 
-    const rightArm = new THREE.Mesh(armGeo, this.bodyMat);
-    rightArm.position.set(0.34, 0.63, 0.08);
-    rightArm.rotation.set(-0.22, 0, -0.58);
-    rightArm.castShadow = true;
-    this.bodyPivot.add(rightArm);
-
-    // 2 cute plump little waddling feet (paws[2], paws[3])
-    const footGeo = new THREE.CapsuleGeometry(0.092, 0.11, 10, 16);
-    const leftFoot = new THREE.Mesh(footGeo, this.bodyMat);
-    leftFoot.position.set(-0.17, 0.11, 0.08);
-    leftFoot.rotation.set(Math.PI / 2 - 0.18, 0.15, 0);
-    leftFoot.castShadow = true;
-    this.bodyPivot.add(leftFoot);
-
-    const rightFoot = new THREE.Mesh(footGeo, this.bodyMat);
-    rightFoot.position.set(0.17, 0.11, 0.08);
-    rightFoot.rotation.set(Math.PI / 2 - 0.18, -0.15, 0);
-    rightFoot.castShadow = true;
-    this.bodyPivot.add(rightFoot);
-
-    this.paws = [leftArm, rightArm, leftFoot, rightFoot];
-
-    // Cute curved swishing tail behind the upright body
-    this.tailGroup.position.set(0, 0.27, -0.30);
+    // Smooth sculpted swimming tail extending behind the horizontal torso
+    this.tailGroup.position.set(0, 0.31, -0.34);
     const tailCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0.04, 0.02),
+      new THREE.Vector3(0, 0.02, 0.02),
       new THREE.Vector3(0, -0.02, -0.26),
-      new THREE.Vector3(0, 0.04, -0.52),
-      new THREE.Vector3(0, 0.14, -0.68)
+      new THREE.Vector3(0, 0.01, -0.54),
+      new THREE.Vector3(0, 0.07, -0.76)
     ]);
-    const tailCoreGeo = new THREE.TubeGeometry(tailCurve, 18, 0.09, 14, false);
-    // Taper the tail toward the tip
+    const tailCoreGeo = new THREE.TubeGeometry(tailCurve, 18, 0.095, 14, false);
     const tPos = tailCoreGeo.attributes.position;
     for (let i = 0; i < tPos.count; i++) {
       const z = tPos.getZ(i);
-      const t = THREE.MathUtils.clamp(-z / 0.68, 0, 1);
-      const taper = 1 - t * 0.72;
+      const t = THREE.MathUtils.clamp(-z / 0.76, 0, 1);
+      const taper = 1 - t * 0.74;
       const center = tailCurve.getPoint(t);
       tPos.setX(i, center.x + (tPos.getX(i) - center.x) * taper);
       tPos.setY(i, center.y + (tPos.getY(i) - center.y) * taper);
@@ -422,28 +409,28 @@ export class AxolotlModel {
     this.tailGroup.add(tailMesh);
 
     const finShape = new THREE.Shape();
-    finShape.moveTo(0, 0.08);
-    finShape.quadraticCurveTo(0.28, 0.32, 0.68, 0.18);
-    finShape.quadraticCurveTo(0.55, -0.14, 0.02, -0.08);
+    finShape.moveTo(0, 0.09);
+    finShape.quadraticCurveTo(0.32, 0.30, 0.76, 0.14);
+    finShape.quadraticCurveTo(0.62, -0.14, 0.02, -0.08);
     finShape.closePath();
     const finGeo = new THREE.ExtrudeGeometry(finShape, {
-      depth: 0.026,
+      depth: 0.024,
       bevelEnabled: true,
-      bevelThickness: 0.012,
-      bevelSize: 0.012,
+      bevelThickness: 0.011,
+      bevelSize: 0.011,
       bevelSegments: 3
     });
     finGeo.rotateY(Math.PI / 2);
-    finGeo.translate(-0.013, 0.02, -0.02);
+    finGeo.translate(-0.012, 0.01, -0.02);
     const finMesh = new THREE.Mesh(finGeo, this.finMat);
     finMesh.userData.noContour = true;
     this.tailGroup.add(finMesh);
     this.bodyPivot.add(this.tailGroup);
 
     // =========================================================================
-    // BIG EXPRESSIVE CHIBI HEAD (y = 1.08)
+    // BIG EXPRESSIVE CHIBI HEAD (perched softly forward & up for front camera)
     // =========================================================================
-    this.headGroup.position.set(0, 1.08, 0.05);
+    this.headGroup.position.set(0, 0.65, 0.41);
     const headGeo = new THREE.SphereGeometry(0.45, 36, 32);
     headGeo.scale(1.08, 0.93, 0.96);
     const headMesh = new THREE.Mesh(headGeo, this.bodyMat);
@@ -452,18 +439,21 @@ export class AxolotlModel {
     headMesh.userData.interact = "axolotl";
     this.headGroup.add(headMesh);
 
-    // Glossy Kawaii Eyes with double sparkle catchlights
+    // Glossy Kawaii Eyes with clean open/closed blink groups (ZERO white-dot bleed-through!)
     const eyeMat = new THREE.MeshStandardMaterial({
       color: 0x160f26,
       roughness: 0.05
     });
     const sparkleMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const lashMat = new THREE.MeshBasicMaterial({ color: 0x5c2b48 });
 
     for (const side of [-1, 1]) {
       const eyeGroup = new THREE.Group();
       eyeGroup.position.set(side * 0.178, 0.03, 0.372);
       eyeGroup.rotation.y = side * 0.24;
 
+      // Open eye group (completely hidden during blink/sleep so catchlights NEVER poke through)
+      const openGroup = new THREE.Group();
       const iris = new THREE.Mesh(new THREE.SphereGeometry(0.102, 20, 18), this.irisRingMat);
       iris.scale.set(1, 1.12, 0.62);
       iris.userData.noContour = true;
@@ -473,21 +463,40 @@ export class AxolotlModel {
       pupil.position.z = 0.015;
       pupil.userData.noContour = true;
 
-      const sp1 = new THREE.Mesh(new THREE.SphereGeometry(0.031, 12, 12), sparkleMat);
-      sp1.position.set(-0.028, 0.038, 0.068);
+      const sp1 = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 12), sparkleMat);
+      sp1.scale.set(1, 1, 0.36);
+      sp1.position.set(-0.028, 0.036, 0.062);
       sp1.userData.noContour = true;
-      const sp2 = new THREE.Mesh(new THREE.SphereGeometry(0.015, 10, 10), sparkleMat);
-      sp2.position.set(0.028, -0.026, 0.068);
+      const sp2 = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 10), sparkleMat);
+      sp2.scale.set(1, 1, 0.36);
+      sp2.position.set(0.026, -0.024, 0.064);
       sp2.userData.noContour = true;
 
-      const eyelid = new THREE.Mesh(new THREE.SphereGeometry(0.106, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), this.bodyMat);
-      eyelid.scale.set(1, 1.12, 0.7);
-      eyelid.position.z = 0.01;
-      eyelid.visible = false;
-      eyelid.userData.noContour = true;
-      this.eyelids.push(eyelid);
+      openGroup.add(iris, pupil, sp1, sp2);
+      this.eyeOpenGroups.push(openGroup);
 
-      eyeGroup.add(iris, pupil, sp1, sp2, eyelid);
+      // Closed eyelid group (smooth full body-colored lid dome + cute curved lash line)
+      const closedGroup = new THREE.Group();
+      const lidDome = new THREE.Mesh(new THREE.SphereGeometry(0.108, 18, 14), this.bodyMat);
+      lidDome.scale.set(1.03, 1.13, 0.64);
+      lidDome.position.z = 0.008;
+      lidDome.userData.noContour = true;
+
+      const lashCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.085, -0.005, 0.064),
+        new THREE.Vector3(-0.04, -0.032, 0.078),
+        new THREE.Vector3(0, -0.038, 0.082),
+        new THREE.Vector3(0.04, -0.032, 0.078),
+        new THREE.Vector3(0.085, -0.005, 0.064)
+      ]);
+      const lashLine = new THREE.Mesh(new THREE.TubeGeometry(lashCurve, 14, 0.013, 8, false), lashMat);
+      lashLine.userData.noContour = true;
+
+      closedGroup.add(lidDome, lashLine);
+      closedGroup.visible = false;
+      this.eyeClosedGroups.push(closedGroup);
+
+      eyeGroup.add(openGroup, closedGroup);
       this.headGroup.add(eyeGroup);
     }
 
@@ -517,11 +526,11 @@ export class AxolotlModel {
     smile.userData.noContour = true;
     this.headGroup.add(smile);
 
-    // 3 Pairs of Lush Feathered 3D Gills with soft curved fronds
+    // 3 Pairs of Lush Feathered 3D Gills — straighter & more horizontal, yet soft & natural!
     const gillConfigs: [number, number, number][] = [
-      [0.21, 0.46, -0.04],
-      [0.03, 0.08, -0.06],
-      [-0.14, -0.30, -0.04]
+      [0.17, 0.21, -0.02],
+      [0.01, 0.02, -0.04],
+      [-0.14, -0.15, -0.02]
     ];
     for (const side of [-1, 1]) {
       const list = side === -1 ? this.leftGills : this.rightGills;
@@ -529,12 +538,12 @@ export class AxolotlModel {
         const stalkGroup = new THREE.Group();
         stalkGroup.position.set(side * 0.43, gy, zOff);
         stalkGroup.rotation.z = side * rz;
-        stalkGroup.rotation.y = -side * 0.28;
+        stalkGroup.rotation.y = -side * 0.14;
 
         const stalkCurve = new THREE.CatmullRomCurve3([
           new THREE.Vector3(0, 0, 0),
-          new THREE.Vector3(side * 0.14, 0.03, -0.03),
-          new THREE.Vector3(side * 0.28, 0.01, -0.08)
+          new THREE.Vector3(side * 0.15, 0.015, -0.015),
+          new THREE.Vector3(side * 0.30, 0.004, -0.035)
         ]);
         const stalk = new THREE.Mesh(new THREE.TubeGeometry(stalkCurve, 10, 0.032, 10, false), this.gillMat);
         stalk.castShadow = true;
@@ -542,19 +551,19 @@ export class AxolotlModel {
 
         // Plump feathered fronds along the stalk
         for (let f = 0; f < 4; f++) {
-          const frac = 0.25 + f * 0.23;
+          const frac = 0.24 + f * 0.23;
           const pt = stalkCurve.getPoint(frac);
-          const frondGeo = new THREE.CapsuleGeometry(0.022, 0.075, 6, 10);
+          const frondGeo = new THREE.CapsuleGeometry(0.022, 0.072, 6, 10);
           for (const dir of [-1, 1]) {
             const frond = new THREE.Mesh(frondGeo, this.gillMat);
-            frond.position.set(pt.x, pt.y + dir * 0.048, pt.z);
-            frond.rotation.z = side * dir * 0.45;
+            frond.position.set(pt.x, pt.y + dir * 0.046, pt.z);
+            frond.rotation.z = side * dir * 0.36;
             frond.castShadow = true;
             stalkGroup.add(frond);
           }
         }
         // Soft rounded gill tip
-        const tip = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 10), this.gillMat);
+        const tip = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 10), this.gillMat);
         tip.position.copy(stalkCurve.getPoint(1));
         stalkGroup.add(tip);
 
@@ -565,13 +574,69 @@ export class AxolotlModel {
 
     this.bodyPivot.add(this.headGroup);
 
-    // Gentle magical sparkles drifting AROUND the axolotl (zero dizzy stars above head!)
+    // Gentle magical sparkles drifting AROUND the axolotl
     this.buildAmbientSparkles();
 
-    // All 8 cute fitted 3D outfits + 8 accessories
+    // All 8 cute fitted 3D pet-style outfits + 8 accessories
     this.buildFullOutfits();
     this.buildAccessories();
     this.setColor("pink");
+  }
+
+  /** Builds a smooth Lathe shell aligned to the horizontal four-legged torso. */
+  private makeTorsoShell(
+    profile: [number, number][],
+    radialSegments: number,
+    mat: THREE.Material
+  ): THREE.Mesh {
+    const pts = profile.map(([r, y]) => new THREE.Vector2(r, y));
+    const geo = new THREE.LatheGeometry(pts, radialSegments);
+    geo.scale(1.06, 1.0, 0.86);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.copy(AxolotlModel.TORSO_POS);
+    mesh.rotation.x = AxolotlModel.TORSO_ROT_X;
+    return mesh;
+  }
+
+  /** Builds one cute stubby axolotl leg with rounded paw pad and 3 tiny toes, pivoted at shoulder/hip. */
+  private makeAxolotlLeg(isFront: boolean, side: -1 | 1): THREE.Group {
+    const pivot = new THREE.Group();
+    const yPivot = isFront ? 0.25 : 0.23;
+    const xPivot = side * (isFront ? 0.23 : 0.25);
+    const zPivot = isFront ? 0.20 : -0.22;
+    pivot.position.set(xPivot, yPivot, zPivot);
+
+    const shaftLen = isFront ? 0.11 : 0.095;
+    const shaft = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, shaftLen, 10, 14), this.bodyMat);
+    shaft.position.set(side * 0.015, -shaftLen * 0.9, 0);
+    shaft.rotation.z = -side * 0.12;
+    shaft.castShadow = true;
+    shaft.receiveShadow = true;
+    shaft.userData.interact = "axolotl";
+    pivot.add(shaft);
+
+    const pawY = isFront ? -0.195 : -0.175;
+    const paw = new THREE.Mesh(new THREE.SphereGeometry(0.076, 14, 12), this.bodyMat);
+    paw.scale.set(1.04, 0.62, 1.26);
+    paw.position.set(side * 0.028, pawY, 0.028);
+    paw.castShadow = true;
+    paw.receiveShadow = true;
+    pivot.add(paw);
+
+    // 3 tiny cute rounded toes fanning at the front of each paw
+    const toeGeo = new THREE.SphereGeometry(0.024, 10, 10);
+    for (const tIdx of [-1, 0, 1]) {
+      const toe = new THREE.Mesh(toeGeo, this.bodyMat);
+      toe.position.set(
+        side * 0.028 + tIdx * 0.042,
+        pawY - 0.012,
+        0.098 - Math.abs(tIdx) * 0.012
+      );
+      toe.scale.set(0.95, 0.78, 1.15);
+      pivot.add(toe);
+    }
+
+    return pivot;
   }
 
   private buildAmbientSparkles(): void {
@@ -584,8 +649,8 @@ export class AxolotlModel {
     const texs = tints.map((c) => makeSparkleMoteTexture(c));
     for (let i = 0; i < 10; i++) {
       const angle = (i / 10) * Math.PI * 2 + 0.25;
-      const rad = 0.68 + (i % 3) * 0.16;
-      const height = 0.26 + (i % 4) * 0.26;
+      const rad = 0.72 + (i % 3) * 0.16;
+      const height = 0.24 + (i % 4) * 0.24;
       const basePos = new THREE.Vector3(Math.cos(angle) * rad, height, Math.sin(angle) * rad);
       const mat = new THREE.SpriteMaterial({
         map: texs[i % texs.length],
@@ -617,165 +682,134 @@ export class AxolotlModel {
 
   private buildFullOutfits(): void {
     // -------------------------------------------------------------------------
-    // 1. COZY HOODIE (Mikina — Casual)
+    // 1. COZY HOODIE (Mikina — Fitted Four-Legged Pet Hoodie)
     // -------------------------------------------------------------------------
     const hoodieBody = new THREE.Group();
-    const hoodieMat = new THREE.MeshStandardMaterial({
-      color: 0x7be0d0,
-      roughness: 0.65
-    });
+    const hoodieMat = new THREE.MeshStandardMaterial({ color: 0x7be0d0, roughness: 0.65 });
     const creamRibMat = new THREE.MeshStandardMaterial({ color: 0xfef9f0, roughness: 0.72 });
 
-    const hoodieShell = new THREE.Mesh(
-      new THREE.LatheGeometry(
-        [
-          new THREE.Vector2(0.36, 0.26),
-          new THREE.Vector2(0.40, 0.36),
-          new THREE.Vector2(0.41, 0.48),
-          new THREE.Vector2(0.38, 0.62),
-          new THREE.Vector2(0.31, 0.74),
-          new THREE.Vector2(0.26, 0.81)
-        ],
-        36
-      ),
+    const hoodieShell = this.makeTorsoShell(
+      [
+        [0.255, -0.25],
+        [0.298, -0.10],
+        [0.30, 0.08],
+        [0.28, 0.21],
+        [0.235, 0.30]
+      ],
+      34,
       hoodieMat
     );
     hoodieShell.castShadow = true;
     hoodieBody.add(hoodieShell);
 
-    // Ribbed bottom hem + collar
-    const hoodieHem = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.036, 12, 32), creamRibMat);
-    hoodieHem.rotation.x = Math.PI / 2;
-    hoodieHem.position.y = 0.26;
-    const hoodieCollar = new THREE.Mesh(new THREE.TorusGeometry(0.255, 0.04, 12, 28), creamRibMat);
-    hoodieCollar.rotation.x = Math.PI / 2;
-    hoodieCollar.position.y = 0.80;
-    hoodieBody.add(hoodieHem, hoodieCollar);
+    // Cream ribbed collar & back hem aligned with horizontal torso
+    const hoodieCollar = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.034, 12, 28), creamRibMat);
+    hoodieCollar.scale.set(1.06, 0.86, 1);
+    hoodieCollar.position.set(0, 0.41, 0.28);
+    hoodieCollar.rotation.x = -0.16;
 
-    // Front kangaroo pocket
-    const pocket = new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.16, 0.10, 4, 0.042), hoodieMat);
-    pocket.position.set(0, 0.38, 0.355);
-    pocket.castShadow = true;
-    hoodieBody.add(pocket);
+    const hoodieHem = new THREE.Mesh(new THREE.TorusGeometry(0.258, 0.032, 12, 28), creamRibMat);
+    hoodieHem.scale.set(1.06, 0.86, 1);
+    hoodieHem.position.set(0, 0.32, -0.26);
+    hoodieHem.rotation.x = -0.16;
+    hoodieBody.add(hoodieCollar, hoodieHem);
 
-    // Cute cream drawstrings with tiny pom-poms
-    for (const s of [-1, 1]) {
-      const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(s * 0.08, 0.78, 0.24),
-        new THREE.Vector3(s * 0.095, 0.67, 0.33),
-        new THREE.Vector3(s * 0.075, 0.57, 0.38)
-      ]);
-      const cord = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.014, 8, false), creamRibMat);
-      const pom = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 12), creamRibMat);
-      pom.position.set(s * 0.075, 0.56, 0.38);
-      hoodieBody.add(cord, pom);
-
-      // Puffy sleeves hugging upper arms
-      const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.102, 0.11, 8, 14), hoodieMat);
-      sleeve.position.set(s * 0.34, 0.64, 0.07);
-      sleeve.rotation.set(-0.22, 0, -s * 0.58);
-      sleeve.castShadow = true;
-      hoodieBody.add(sleeve);
-    }
-
-    // Soft folded plush hood resting behind neck
-    const foldedHood = new THREE.Mesh(new THREE.SphereGeometry(0.24, 20, 16), hoodieMat);
-    foldedHood.scale.set(1.22, 0.65, 0.85);
-    foldedHood.position.set(0, 0.76, -0.22);
+    // Cute folded plush hood resting behind neck on upper back
+    const foldedHood = new THREE.Mesh(new THREE.SphereGeometry(0.22, 18, 14), hoodieMat);
+    foldedHood.scale.set(1.18, 0.58, 0.92);
+    foldedHood.position.set(0, 0.60, 0.08);
     foldedHood.castShadow = true;
     hoodieBody.add(foldedHood);
+
+    // Cute back pocket & front cream drawstrings
+    const backPocket = new THREE.Mesh(new RoundedBoxGeometry(0.26, 0.06, 0.16, 4, 0.025), hoodieMat);
+    backPocket.position.set(0, 0.60, -0.10);
+    backPocket.rotation.x = -0.16;
+    hoodieBody.add(backPocket);
+
+    for (const s of [-1, 1]) {
+      const cord = new THREE.Mesh(new THREE.CapsuleGeometry(0.013, 0.11, 6, 8), creamRibMat);
+      cord.position.set(s * 0.075, 0.33, 0.34);
+      cord.rotation.x = 0.22;
+      const pom = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 10), creamRibMat);
+      pom.position.set(s * 0.075, 0.25, 0.355);
+      hoodieBody.add(cord, pom);
+
+      // Cozy front-leg cuffs
+      const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.024, 10, 18), creamRibMat);
+      cuff.rotation.x = Math.PI / 2;
+      cuff.position.set(s * 0.24, 0.17, 0.20);
+      hoodieBody.add(cuff);
+    }
 
     this.bodyPivot.add(hoodieBody);
     this.registerOutfit("hoodie", [hoodieBody]);
 
     // -------------------------------------------------------------------------
-    // 2. DENIM OVERALLS (Lacláče — Casual)
+    // 2. DENIM OVERALLS (Lacláče — Fitted Four-Legged Pet Overalls)
     // -------------------------------------------------------------------------
     const overallsBody = new THREE.Group();
     const teeMat = new THREE.MeshStandardMaterial({ color: 0xffe4d6, roughness: 0.6 });
     const stripeMat = new THREE.MeshStandardMaterial({ color: 0xfb923c, roughness: 0.6 });
-    const denimMat = new THREE.MeshStandardMaterial({
-      color: 0x4b83d6,
-      roughness: 0.74
-    });
+    const denimMat = new THREE.MeshStandardMaterial({ color: 0x4b83d6, roughness: 0.74 });
     const brassMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.72, roughness: 0.25 });
 
-    // Striped tee on upper torso
-    const tee = new THREE.Mesh(
-      new THREE.LatheGeometry(
-        [
-          new THREE.Vector2(0.365, 0.48),
-          new THREE.Vector2(0.35, 0.60),
-          new THREE.Vector2(0.29, 0.72),
-          new THREE.Vector2(0.24, 0.80)
-        ],
-        32
-      ),
+    // Striped tee on front half of torso
+    const tee = this.makeTorsoShell(
+      [
+        [0.296, 0.0],
+        [0.285, 0.16],
+        [0.238, 0.29]
+      ],
+      32,
       teeMat
     );
     tee.castShadow = true;
     overallsBody.add(tee);
 
-    const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.325, 0.022, 10, 30), stripeMat);
-    stripe.rotation.x = Math.PI / 2;
-    stripe.position.y = 0.64;
+    const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.285, 0.022, 10, 28), stripeMat);
+    stripe.scale.set(1.06, 0.86, 1);
+    stripe.position.set(0, 0.39, 0.14);
+    stripe.rotation.x = -0.16;
     overallsBody.add(stripe);
 
-    // Short tee sleeves
-    for (const s of [-1, 1]) {
-      const sl = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.08, 8, 12), teeMat);
-      sl.position.set(s * 0.33, 0.66, 0.06);
-      sl.rotation.set(-0.2, 0, -s * 0.58);
-      overallsBody.add(sl);
-    }
-
-    // Denim overall shorts hugging lower pear torso
-    const shorts = new THREE.Mesh(
-      new THREE.LatheGeometry(
-        [
-          new THREE.Vector2(0.28, 0.19),
-          new THREE.Vector2(0.36, 0.28),
-          new THREE.Vector2(0.40, 0.40),
-          new THREE.Vector2(0.38, 0.52)
-        ],
-        34
-      ),
+    // Blue denim overalls wrapping mid-to-back torso
+    const shorts = this.makeTorsoShell(
+      [
+        [0.248, -0.28],
+        [0.298, -0.14],
+        [0.304, 0.02]
+      ],
+      34,
       denimMat
     );
     shorts.castShadow = true;
     overallsBody.add(shorts);
 
-    // Front bib + chest pocket + brass buttons
-    const bib = new THREE.Mesh(new RoundedBoxGeometry(0.30, 0.24, 0.08, 4, 0.03), denimMat);
-    bib.position.set(0, 0.60, 0.305);
-    bib.rotation.x = -0.18;
-    bib.castShadow = true;
-    overallsBody.add(bib);
-
-    const chestPocket = new THREE.Mesh(new RoundedBoxGeometry(0.16, 0.11, 0.04, 3, 0.015), denimMat);
-    chestPocket.position.set(0, 0.59, 0.345);
-    chestPocket.rotation.x = -0.18;
-    overallsBody.add(chestPocket);
+    // Cute denim pocket patch on top of back
+    const backDenimPocket = new THREE.Mesh(new RoundedBoxGeometry(0.22, 0.04, 0.16, 3, 0.016), denimMat);
+    backDenimPocket.position.set(0, 0.61, -0.12);
+    backDenimPocket.rotation.x = -0.16;
+    overallsBody.add(backDenimPocket);
 
     for (const s of [-1, 1]) {
       const strapCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(s * 0.11, 0.70, 0.29),
-        new THREE.Vector3(s * 0.17, 0.82, 0.08),
-        new THREE.Vector3(s * 0.15, 0.70, -0.24),
-        new THREE.Vector3(s * 0.13, 0.50, -0.34)
+        new THREE.Vector3(s * 0.14, 0.59, -0.02),
+        new THREE.Vector3(s * 0.15, 0.60, 0.14),
+        new THREE.Vector3(s * 0.12, 0.51, 0.28)
       ]);
-      const strap = new THREE.Mesh(new THREE.TubeGeometry(strapCurve, 16, 0.028, 8, false), denimMat);
+      const strap = new THREE.Mesh(new THREE.TubeGeometry(strapCurve, 12, 0.026, 8, false), denimMat);
       strap.castShadow = true;
       overallsBody.add(strap);
 
-      const btn = new THREE.Mesh(new THREE.SphereGeometry(0.026, 12, 10), brassMat);
-      btn.position.set(s * 0.105, 0.69, 0.335);
+      const btn = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 10), brassMat);
+      btn.position.set(s * 0.14, 0.61, 0.02);
       overallsBody.add(btn);
 
-      // Cute rolled denim leg cuffs
-      const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.03, 10, 20), denimMat);
+      // Cute rolled denim cuffs on back legs
+      const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.086, 0.024, 10, 18), denimMat);
       cuff.rotation.x = Math.PI / 2;
-      cuff.position.set(s * 0.17, 0.18, 0.04);
+      cuff.position.set(s * 0.26, 0.16, -0.22);
       overallsBody.add(cuff);
     }
 
@@ -783,7 +817,7 @@ export class AxolotlModel {
     this.registerOutfit("overalls", [overallsBody]);
 
     // -------------------------------------------------------------------------
-    // 3. SUMMER SUNDRESS (Letní šatičky — Casual)
+    // 3. SUMMER SUNDRESS (Letní šatičky — Cute Pet Floral Dress)
     // -------------------------------------------------------------------------
     const sunBody = new THREE.Group();
     const floralTex = makeFloralSundressTexture();
@@ -794,59 +828,62 @@ export class AxolotlModel {
     });
     const laceMat = new THREE.MeshStandardMaterial({ color: 0xfffaf5, roughness: 0.55 });
 
-    const sunDress = new THREE.Mesh(
-      makePleatedSkirtGeometry(
-        [
-          [0.49, 0.15],
-          [0.46, 0.28],
-          [0.40, 0.42],
-          [0.36, 0.54],
-          [0.34, 0.64],
-          [0.29, 0.74]
-        ],
-        44,
-        12,
-        0.024
-      ),
+    // Fitted floral bodice hugging front torso
+    const sunBodice = this.makeTorsoShell(
+      [
+        [0.298, -0.02],
+        [0.292, 0.12],
+        [0.242, 0.28]
+      ],
+      34,
       sunMat
     );
-    sunDress.castShadow = true;
-    sunBody.add(sunDress);
+    sunBodice.castShadow = true;
+    sunBody.add(sunBodice);
 
-    // Scalloped white lace trim around bottom hem
-    const sunHem = new THREE.Mesh(new THREE.TorusGeometry(0.49, 0.022, 10, 36), laceMat);
-    sunHem.rotation.x = Math.PI / 2;
-    sunHem.position.y = 0.155;
+    // Flared pleated floral pet-skirt draping over the back & sides
+    const sunSkirtGeo = makePleatedSkirtGeometry(
+      [
+        [0.37, -0.34],
+        [0.34, -0.20],
+        [0.305, -0.04]
+      ],
+      40,
+      12,
+      0.024
+    );
+    sunSkirtGeo.scale(1.08, 1.0, 0.88);
+    const sunSkirt = new THREE.Mesh(sunSkirtGeo, sunMat);
+    sunSkirt.position.copy(AxolotlModel.TORSO_POS);
+    sunSkirt.rotation.x = AxolotlModel.TORSO_ROT_X;
+    sunSkirt.castShadow = true;
+    sunBody.add(sunSkirt);
+
+    // Scalloped white lace trim around the back skirt hem
+    const sunHem = new THREE.Mesh(new THREE.TorusGeometry(0.365, 0.02, 10, 32), laceMat);
+    sunHem.scale.set(1.08, 0.88, 1);
+    sunHem.position.set(0, 0.305, -0.35);
+    sunHem.rotation.x = -0.16;
     sunBody.add(sunHem);
 
-    // Cute thin shoulder straps
-    for (const s of [-1, 1]) {
-      const strapCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(s * 0.14, 0.72, 0.24),
-        new THREE.Vector3(s * 0.19, 0.81, 0.04),
-        new THREE.Vector3(s * 0.15, 0.72, -0.22)
-      ]);
-      const strap = new THREE.Mesh(new THREE.TubeGeometry(strapCurve, 12, 0.02, 8, false), sunMat);
-      sunBody.add(strap);
-    }
-
-    // Sunny butter-yellow ribbon sash + sculpted bow
+    // Sunny butter-yellow ribbon sash + big sculpted bow on top of the back
     const yellowMat = new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.35 });
-    const sunSash = new THREE.Mesh(new THREE.TorusGeometry(0.362, 0.028, 10, 32), yellowMat);
-    sunSash.rotation.x = Math.PI / 2;
-    sunSash.position.y = 0.54;
+    const sunSash = new THREE.Mesh(new THREE.TorusGeometry(0.302, 0.026, 10, 30), yellowMat);
+    sunSash.scale.set(1.06, 0.86, 1);
+    sunSash.position.set(0, 0.36, -0.04);
+    sunSash.rotation.x = -0.16;
     sunBody.add(sunSash);
 
-    const sunBow = makeSculptedBow(0xfacc15, 1.0, true);
-    sunBow.position.set(0, 0.54, 0.38);
+    const sunBow = makeSculptedBow(0xfacc15, 1.05, true);
+    sunBow.position.set(0, 0.63, -0.08);
+    sunBow.rotation.x = -Math.PI / 2 + 0.16;
     sunBody.add(sunBow);
 
     this.bodyPivot.add(sunBody);
     this.registerOutfit("sundress", [sunBody]);
 
     // -------------------------------------------------------------------------
-    // 4. WEDDING DRESS (Svatební šaty — Fitted Bodice, Pleated Bell Skirt, Delicate Tiara + Back Veil!)
-    //    ZERO flying saucer, ZERO weird white head ring!
+    // 4. WEDDING DRESS (Svatební šaty — Fitted Pet Gown, Tiara + Flowing Veil)
     // -------------------------------------------------------------------------
     const wedBody = new THREE.Group();
     const satinMat = new THREE.MeshStandardMaterial({
@@ -854,89 +891,77 @@ export class AxolotlModel {
       roughness: 0.34,
       side: THREE.DoubleSide
     });
-    const roseRibbonMat = new THREE.MeshStandardMaterial({
-      color: 0xf48fb1,
-      roughness: 0.32
-    });
-    const pearlMat = new THREE.MeshStandardMaterial({
-      color: 0xfffdf9,
-      roughness: 0.14,
-      metalness: 0.12
-    });
+    const roseRibbonMat = new THREE.MeshStandardMaterial({ color: 0xf48fb1, roughness: 0.32 });
+    const pearlMat = new THREE.MeshStandardMaterial({ color: 0xfffdf9, roughness: 0.14, metalness: 0.12 });
 
-    // Fitted ivory satin bodice hugging upper upright torso
-    const bodice = new THREE.Mesh(
-      new THREE.LatheGeometry(
-        [
-          new THREE.Vector2(0.355, 0.50),
-          new THREE.Vector2(0.35, 0.60),
-          new THREE.Vector2(0.305, 0.71),
-          new THREE.Vector2(0.255, 0.79)
-        ],
-        36
-      ),
+    const wedBodice = this.makeTorsoShell(
+      [
+        [0.298, 0.0],
+        [0.292, 0.14],
+        [0.242, 0.29]
+      ],
+      36,
       satinMat
     );
-    bodice.castShadow = true;
-    wedBody.add(bodice);
+    wedBodice.castShadow = true;
+    wedBody.add(wedBodice);
 
-    // Graceful pleated bell-shaped floor-length skirt (NOT a horizontal saucer!)
-    const wedSkirt = new THREE.Mesh(
-      makePleatedSkirtGeometry(
-        [
-          [0.52, 0.08],
-          [0.49, 0.20],
-          [0.44, 0.34],
-          [0.39, 0.44],
-          [0.358, 0.52]
-        ],
-        56,
-        16,
-        0.044
-      ),
-      satinMat
+    // Flared ivory pleated pet-gown skirt around the back torso
+    const wedSkirtGeo = makePleatedSkirtGeometry(
+      [
+        [0.40, -0.37],
+        [0.37, -0.22],
+        [0.32, -0.08],
+        [0.30, 0.02]
+      ],
+      48,
+      14,
+      0.036
     );
+    wedSkirtGeo.scale(1.08, 1.0, 0.88);
+    const wedSkirt = new THREE.Mesh(wedSkirtGeo, satinMat);
+    wedSkirt.position.copy(AxolotlModel.TORSO_POS);
+    wedSkirt.rotation.x = AxolotlModel.TORSO_ROT_X;
     wedSkirt.castShadow = true;
     wedSkirt.receiveShadow = true;
     wedBody.add(wedSkirt);
 
-    // Delicate pearl beads along neckline & hem
+    // Pearl necklace trim around the neck collar
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2;
-      const p = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 10), pearlMat);
-      p.position.set(Math.cos(a) * 0.26, 0.785, Math.sin(a) * 0.26);
+      const p = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 10), pearlMat);
+      p.position.set(
+        Math.cos(a) * 0.255,
+        0.415 + Math.sin(a) * 0.21,
+        0.285 - Math.sin(a) * 0.03
+      );
       wedBody.add(p);
     }
 
-    // Cute puffed satin princess sleeves on shoulders
+    // Puffy princess shoulder sleeves over front shoulders
     for (const s of [-1, 1]) {
-      const puff = new THREE.Mesh(new THREE.SphereGeometry(0.115, 18, 16), satinMat);
-      puff.scale.set(1.05, 0.92, 0.95);
-      puff.position.set(s * 0.33, 0.68, 0.06);
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(0.105, 16, 14), satinMat);
+      puff.scale.set(1.0, 0.9, 1.05);
+      puff.position.set(s * 0.26, 0.34, 0.19);
       puff.castShadow = true;
       wedBody.add(puff);
     }
 
-    // Pastel rose satin waist sash + sculpted 3D bows (front & back!)
-    const wedSash = new THREE.Mesh(new THREE.TorusGeometry(0.362, 0.032, 12, 36), roseRibbonMat);
-    wedSash.rotation.x = Math.PI / 2;
-    wedSash.position.y = 0.51;
+    // Rose-pink satin waist sash + sculpted bow on top of the back
+    const wedSash = new THREE.Mesh(new THREE.TorusGeometry(0.305, 0.028, 12, 32), roseRibbonMat);
+    wedSash.scale.set(1.06, 0.86, 1);
+    wedSash.position.set(0, 0.365, -0.02);
+    wedSash.rotation.x = -0.16;
     wedBody.add(wedSash);
 
-    const frontBow = makeSculptedBow(0xf48fb1, 1.05, true);
-    frontBow.position.set(0, 0.51, 0.385);
-    wedBody.add(frontBow);
+    const wedBackBow = makeSculptedBow(0xf48fb1, 1.08, true);
+    wedBackBow.position.set(0, 0.635, -0.06);
+    wedBackBow.rotation.x = -Math.PI / 2 + 0.16;
+    wedBody.add(wedBackBow);
 
-    const backBow = makeSculptedBow(0xf48fb1, 0.95, true);
-    backBow.position.set(0, 0.51, -0.385);
-    backBow.rotation.y = Math.PI;
-    wedBody.add(backBow);
-
-    // Delicate tiny floral pearl tiara + flowing sheer tulle veil draping down the BACK of head!
+    // Delicate gold & pearl tiara + sheer tulle veil flowing gracefully above back
     const wedHead = new THREE.Group();
     const goldMat = new THREE.MeshStandardMaterial({ color: 0xf6c959, metalness: 0.72, roughness: 0.24 });
-
-    // Small arched tiara comb perched neatly on upper-front of head (NOT a flat halo ring!)
     const tiaraCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(-0.15, 0.35, 0.14),
       new THREE.Vector3(-0.08, 0.44, 0.19),
@@ -944,22 +969,19 @@ export class AxolotlModel {
       new THREE.Vector3(0.08, 0.44, 0.19),
       new THREE.Vector3(0.15, 0.35, 0.14)
     ]);
-    const tiaraArch = new THREE.Mesh(new THREE.TubeGeometry(tiaraCurve, 18, 0.016, 8, false), goldMat);
-    wedHead.add(tiaraArch);
-
-    // 3 tiny pastel rosebuds + 5 pearls crowning the tiara
-    const roseMat = new THREE.MeshStandardMaterial({ color: 0xf9a8d4, roughness: 0.4 });
+    const tiaraBand = new THREE.Mesh(new THREE.TubeGeometry(tiaraCurve, 18, 0.015, 8, false), goldMat);
+    wedHead.add(tiaraBand);
+    const roseMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.2, metalness: 0.1 });
     for (let i = 0; i < 5; i++) {
       const pt = tiaraCurve.getPoint(0.15 + i * 0.175);
       const gem = new THREE.Mesh(
-        new THREE.SphereGeometry(i === 2 ? 0.036 : 0.025, 12, 10),
+        new THREE.SphereGeometry(i === 2 ? 0.03 : 0.02, 12, 10),
         i % 2 === 1 ? roseMat : pearlMat
       );
       gem.position.set(pt.x, pt.y + 0.022, pt.z + 0.008);
       wedHead.add(gem);
     }
 
-    // Soft sheer pleated tulle veil draping gracefully down the BACK of head & shoulders
     const veilMat = new THREE.MeshStandardMaterial({
       color: 0xfffaff,
       roughness: 0.3,
@@ -968,22 +990,22 @@ export class AxolotlModel {
       side: THREE.DoubleSide,
       depthWrite: false
     });
-    const veilGeo = new THREE.CylinderGeometry(0.14, 0.42, 0.86, 26, 12, true, Math.PI * 0.68, Math.PI * 0.64);
+    const veilGeo = new THREE.CylinderGeometry(0.14, 0.38, 0.72, 24, 10, true, Math.PI * 0.68, Math.PI * 0.64);
     const vPos = veilGeo.attributes.position;
     for (let i = 0; i < vPos.count; i++) {
       const vx = vPos.getX(i);
       const vy = vPos.getY(i);
       const vz = vPos.getZ(i);
-      const t = (0.43 - vy) / 0.86; // 0 at top comb, 1 at bottom hem
+      const t = (0.36 - vy) / 0.72;
       const angle = Math.atan2(vx, vz);
-      const ripple = Math.sin(angle * 10) * 0.026 * t;
+      const ripple = Math.sin(angle * 10) * 0.022 * t;
       vPos.setX(i, vx + Math.sin(angle) * ripple);
-      vPos.setZ(i, vz - t * 0.16 + Math.cos(angle) * ripple);
+      vPos.setZ(i, vz - t * 0.14 + Math.cos(angle) * ripple);
     }
     veilGeo.computeVertexNormals();
     const veil = new THREE.Mesh(veilGeo, veilMat);
-    veil.position.set(0, 0.04, -0.22);
-    veil.rotation.x = 0.22;
+    veil.position.set(0, 0.18, -0.34);
+    veil.rotation.x = 0.72;
     veil.userData.noContour = true;
     wedHead.add(veil);
 
@@ -992,132 +1014,110 @@ export class AxolotlModel {
     this.registerOutfit("wedding_dress", [wedBody, wedHead]);
 
     // -------------------------------------------------------------------------
-    // 5. FORMAL TUXEDO (Slavnostní oblek — Wedding)
+    // 5. FORMAL TUXEDO (Slavnostní oblek — Sleek Four-Legged Pet Tuxedo)
     // -------------------------------------------------------------------------
     const tuxBody = new THREE.Group();
-    const suitMat = new THREE.MeshStandardMaterial({
-      color: 0x263147,
-      roughness: 0.54
-    });
-    const lapelMat = new THREE.MeshStandardMaterial({
-      color: 0x161d2b,
-      roughness: 0.28
-    });
+    const suitMat = new THREE.MeshStandardMaterial({ color: 0x263147, roughness: 0.54 });
+    const lapelMat = new THREE.MeshStandardMaterial({ color: 0x161d2b, roughness: 0.28 });
     const shirtMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 });
 
-    const jacket = new THREE.Mesh(
-      new THREE.LatheGeometry(
-        [
-          new THREE.Vector2(0.32, 0.21),
-          new THREE.Vector2(0.39, 0.34),
-          new THREE.Vector2(0.39, 0.48),
-          new THREE.Vector2(0.35, 0.64),
-          new THREE.Vector2(0.28, 0.77)
-        ],
-        36
-      ),
+    const jacket = this.makeTorsoShell(
+      [
+        [0.25, -0.26],
+        [0.298, -0.10],
+        [0.30, 0.08],
+        [0.28, 0.21],
+        [0.235, 0.30]
+      ],
+      34,
       suitMat
     );
     jacket.castShadow = true;
     tuxBody.add(jacket);
 
-    // Crisp white V-shirt front
-    const shirt = new THREE.Mesh(new THREE.ConeGeometry(0.145, 0.40, 16), shirtMat);
-    shirt.rotation.x = Math.PI;
-    shirt.scale.set(1, 1, 0.38);
-    shirt.position.set(0, 0.59, 0.325);
-    tuxBody.add(shirt);
+    // Crisp white dress shirt collar + front chest V
+    const shirtV = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.24, 16), shirtMat);
+    shirtV.rotation.x = Math.PI - 0.35;
+    shirtV.scale.set(1, 1, 0.38);
+    shirtV.position.set(0, 0.34, 0.325);
+    tuxBody.add(shirtV);
 
-    // Sculpted satin lapels + sleeves + cuffs
     for (const s of [-1, 1]) {
-      const lapel = new THREE.Mesh(new RoundedBoxGeometry(0.065, 0.30, 0.04, 3, 0.015), lapelMat);
-      lapel.position.set(s * 0.095, 0.61, 0.335);
-      lapel.rotation.z = s * 0.24;
-      lapel.rotation.y = s * 0.22;
+      const lapel = new THREE.Mesh(new RoundedBoxGeometry(0.055, 0.20, 0.036, 3, 0.014), lapelMat);
+      lapel.position.set(s * 0.085, 0.36, 0.325);
+      lapel.rotation.z = s * 0.28;
+      lapel.rotation.x = -0.35;
       tuxBody.add(lapel);
 
-      const sl = new THREE.Mesh(new THREE.CapsuleGeometry(0.096, 0.12, 8, 12), suitMat);
-      sl.position.set(s * 0.34, 0.64, 0.07);
-      sl.rotation.set(-0.22, 0, -s * 0.58);
-      sl.castShadow = true;
+      const sl = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.025, 10, 18), suitMat);
+      sl.rotation.x = Math.PI / 2;
+      sl.position.set(s * 0.24, 0.18, 0.20);
       tuxBody.add(sl);
     }
 
-    // 3 tiny gold buttons
-    for (let i = 0; i < 3; i++) {
-      const btn = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 10), brassMat);
-      btn.position.set(0, 0.52 - i * 0.085, 0.39);
+    // Two little brass buttons on the back & crimson bow tie at front neck
+    for (let i = 0; i < 2; i++) {
+      const btn = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 10), brassMat);
+      btn.position.set(0, 0.61 - i * 0.018, 0.06 - i * 0.12);
       tuxBody.add(btn);
     }
-
-    // Cute sculpted coral-red 3D bow tie!
     const bowTie = makeSculptedBow(0xf43f5e, 0.92, false);
-    bowTie.position.set(0, 0.76, 0.295);
+    bowTie.position.set(0, 0.415, 0.345);
     tuxBody.add(bowTie);
 
     this.bodyPivot.add(tuxBody);
     this.registerOutfit("tuxedo", [tuxBody]);
 
     // -------------------------------------------------------------------------
-    // 6. HALLOWEEN PUMPKIN COSTUME (Dýňový kostým)
+    // 6. HALLOWEEN PUMPKIN COSTUME (Dýňový kostým — Plump 4-Legged Pumpkin)
     // -------------------------------------------------------------------------
     const pumpBody = new THREE.Group();
-    const pumpMat = new THREE.MeshStandardMaterial({
-      color: 0xf97316,
-      roughness: 0.42
-    });
+    const pumpMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.42 });
     const leafMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.48 });
     const faceMat = new THREE.MeshBasicMaterial({ color: 0x3b1d0a });
 
-    // Plump 10-ribbed 3D pumpkin tunic hugging torso
-    const pumpGeo = new THREE.SphereGeometry(0.45, 40, 26);
+    const pumpGeo = new THREE.SphereGeometry(0.37, 36, 24);
     const pPos = pumpGeo.attributes.position;
     for (let i = 0; i < pPos.count; i++) {
       const x = pPos.getX(i);
       const y = pPos.getY(i);
       const z = pPos.getZ(i);
-      const angle = Math.atan2(z, x);
+      const angle = Math.atan2(y, x);
       const rib = 1 + 0.075 * Math.abs(Math.sin(angle * 5));
-      pPos.setX(i, x * rib * 1.04);
-      pPos.setY(i, y * 0.80);
-      pPos.setZ(i, z * rib * 1.02);
+      pPos.setX(i, x * rib * 0.94);
+      pPos.setY(i, y * rib * 0.78);
+      pPos.setZ(i, z * 1.12);
     }
     pumpGeo.computeVertexNormals();
     const pumpMesh = new THREE.Mesh(pumpGeo, pumpMat);
-    pumpMesh.position.y = 0.46;
+    pumpMesh.position.set(0, 0.37, -0.02);
+    pumpMesh.rotation.x = -0.14;
     pumpMesh.castShadow = true;
     pumpBody.add(pumpMesh);
 
-    // Cute smiling jack-o'-lantern eyes & grin on tummy
-    for (const s of [-1, 1]) {
-      const jEye = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.075, 3), faceMat);
-      jEye.position.set(s * 0.12, 0.54, 0.46);
-      jEye.rotation.y = s * 0.24;
-      pumpBody.add(jEye);
+    // Cute smiling jack-o'-lantern face on both flanks
+    for (const side of [-1, 1]) {
+      const jEye1 = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.052, 3), faceMat);
+      jEye1.position.set(side * 0.365, 0.42, 0.06);
+      jEye1.rotation.y = side * Math.PI / 2;
+      const jEye2 = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.052, 3), faceMat);
+      jEye2.position.set(side * 0.365, 0.42, -0.08);
+      jEye2.rotation.y = side * Math.PI / 2;
+      pumpBody.add(jEye1, jEye2);
     }
-    const jSmileCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.15, 0.41, 0.44),
-      new THREE.Vector3(-0.07, 0.36, 0.48),
-      new THREE.Vector3(0.0, 0.35, 0.49),
-      new THREE.Vector3(0.07, 0.36, 0.48),
-      new THREE.Vector3(0.15, 0.41, 0.44)
-    ]);
-    const jSmile = new THREE.Mesh(new THREE.TubeGeometry(jSmileCurve, 14, 0.022, 8, false), faceMat);
-    pumpBody.add(jSmile);
 
-    // Leafy green 6-point scalloped collar around neck
+    // Green leafy collar around neck
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
-      const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.22, 10), leafMat);
+      const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.19, 10), leafMat);
       leaf.scale.set(1, 1, 0.35);
-      leaf.position.set(Math.cos(a) * 0.25, 0.77, Math.sin(a) * 0.25);
+      leaf.position.set(Math.cos(a) * 0.24, 0.42 + Math.sin(a) * 0.20, 0.26);
       leaf.rotation.z = -Math.cos(a) * 1.1;
-      leaf.rotation.x = Math.sin(a) * 1.1;
+      leaf.rotation.x = 0.6;
       leaf.castShadow = true;
       pumpBody.add(leaf);
     }
 
-    // Cute tiny pumpkin stem beret on head
     const pumpHead = new THREE.Group();
     const beret = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.055, 20), leafMat);
     beret.position.set(0, 0.425, 0.02);
@@ -1138,7 +1138,7 @@ export class AxolotlModel {
     this.registerOutfit("pumpkin", [pumpBody, pumpHead]);
 
     // -------------------------------------------------------------------------
-    // 7. WIZARD / WITCH ROBE (Čarodějnický plášť — Halloween)
+    // 7. WIZARD / WITCH CAPE (Čarodějnický plášť — Starry Four-Legged Cloak)
     // -------------------------------------------------------------------------
     const wizBody = new THREE.Group();
     const robeMat = new THREE.MeshStandardMaterial({
@@ -1154,49 +1154,51 @@ export class AxolotlModel {
       roughness: 0.28
     });
 
-    const robe = new THREE.Mesh(
-      makePleatedSkirtGeometry(
-        [
-          [0.48, 0.11],
-          [0.44, 0.28],
-          [0.40, 0.46],
-          [0.36, 0.62],
-          [0.29, 0.76],
-          [0.25, 0.81]
-        ],
-        42,
-        10,
-        0.02
-      ),
-      robeMat
+    const robeGeo = makePleatedSkirtGeometry(
+      [
+        [0.37, -0.34],
+        [0.34, -0.16],
+        [0.305, 0.06],
+        [0.265, 0.22],
+        [0.235, 0.30]
+      ],
+      40,
+      10,
+      0.02
     );
+    robeGeo.scale(1.08, 1.0, 0.88);
+    const robe = new THREE.Mesh(robeGeo, robeMat);
+    robe.position.copy(AxolotlModel.TORSO_POS);
+    robe.rotation.x = AxolotlModel.TORSO_ROT_X;
     robe.castShadow = true;
     wizBody.add(robe);
 
-    const wizBelt = new THREE.Mesh(new THREE.TorusGeometry(0.395, 0.032, 10, 32), wizGoldMat);
-    wizBelt.rotation.x = Math.PI / 2;
-    wizBelt.position.y = 0.48;
-    const wizHem = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.022, 10, 36), wizGoldMat);
-    wizHem.rotation.x = Math.PI / 2;
-    wizHem.position.y = 0.12;
-    wizBody.add(wizBelt, wizHem);
+    const wizCollar = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.026, 10, 28), wizGoldMat);
+    wizCollar.scale.set(1.06, 0.86, 1);
+    wizCollar.position.set(0, 0.41, 0.28);
+    wizCollar.rotation.x = -0.16;
 
-    // Golden stars decorating the robe
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + 0.3;
-      const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.04, 0), wizGoldMat);
-      st.position.set(Math.cos(a) * 0.43, 0.28 + (i % 2) * 0.08, Math.sin(a) * 0.43);
+    const wizHem = new THREE.Mesh(new THREE.TorusGeometry(0.365, 0.022, 10, 32), wizGoldMat);
+    wizHem.scale.set(1.08, 0.88, 1);
+    wizHem.position.set(0, 0.305, -0.35);
+    wizHem.rotation.x = -0.16;
+    wizBody.add(wizCollar, wizHem);
+
+    // Golden stars decorating the starry cloak
+    const starSpots: [number, number, number][] = [
+      [0, 0.62, 0.04],
+      [-0.24, 0.52, -0.06],
+      [0.24, 0.52, -0.06],
+      [-0.18, 0.55, -0.22],
+      [0.18, 0.55, -0.22],
+      [0, 0.58, -0.18]
+    ];
+    for (const [sx, sy, sz] of starSpots) {
+      const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.036, 0), wizGoldMat);
+      st.position.set(sx, sy, sz);
       wizBody.add(st);
     }
 
-    for (const s of [-1, 1]) {
-      const sl = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.22, 14), robeMat);
-      sl.position.set(s * 0.35, 0.62, 0.07);
-      sl.rotation.z = s * 0.65;
-      wizBody.add(sl);
-    }
-
-    // Classic cute tilted pointed witch/wizard hat on head!
     const wizHead = new THREE.Group();
     wizHead.position.set(0, 0.41, 0.0);
     wizHead.rotation.z = -0.1;
@@ -1220,69 +1222,58 @@ export class AxolotlModel {
     this.registerOutfit("wizard", [wizBody, wizHead]);
 
     // -------------------------------------------------------------------------
-    // 8. BAT COSTUME (Netopýří kostým — Halloween)
+    // 8. BAT COSTUME (Netopýří kostým — Four-Legged Bat Onesie + Back Wings)
     // -------------------------------------------------------------------------
     const batBody = new THREE.Group();
-    const batMat = new THREE.MeshStandardMaterial({
-      color: 0x3b1759,
-      roughness: 0.55
-    });
+    const batMat = new THREE.MeshStandardMaterial({ color: 0x3b1759, roughness: 0.55 });
     const batBellyMat = new THREE.MeshStandardMaterial({ color: 0xc4b5fd, roughness: 0.58 });
 
-    const onesie = new THREE.Mesh(
-      new THREE.LatheGeometry(
-        [
-          new THREE.Vector2(0.29, 0.19),
-          new THREE.Vector2(0.37, 0.30),
-          new THREE.Vector2(0.40, 0.44),
-          new THREE.Vector2(0.37, 0.60),
-          new THREE.Vector2(0.30, 0.74),
-          new THREE.Vector2(0.25, 0.81)
-        ],
-        36
-      ),
+    const onesie = this.makeTorsoShell(
+      [
+        [0.245, -0.28],
+        [0.298, -0.12],
+        [0.30, 0.08],
+        [0.28, 0.21],
+        [0.235, 0.30]
+      ],
+      34,
       batMat
     );
     onesie.castShadow = true;
     batBody.add(onesie);
 
-    const batBelly = new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 16), batBellyMat);
-    batBelly.scale.set(0.88, 1.05, 0.38);
-    batBelly.position.set(0, 0.46, 0.31);
+    const batBelly = new THREE.Mesh(new THREE.SphereGeometry(0.22, 18, 16), batBellyMat);
+    batBelly.scale.set(0.88, 0.45, 1.25);
+    batBelly.position.set(0, 0.19, 0.02);
+    batBelly.rotation.x = -0.16;
     batBody.add(batBelly);
 
-    // Sculpted soft scalloped 3D bat wings on the back!
+    // Sculpted scalloped bat wings perched cleanly on top of the horizontal back
     const wingShape = new THREE.Shape();
     wingShape.moveTo(0, 0.08);
-    wingShape.quadraticCurveTo(0.28, 0.30, 0.58, 0.24);
-    wingShape.quadraticCurveTo(0.50, 0.02, 0.42, -0.06);
-    wingShape.quadraticCurveTo(0.32, 0.04, 0.24, -0.10);
-    wingShape.quadraticCurveTo(0.14, 0.02, 0.0, -0.12);
+    wingShape.quadraticCurveTo(0.26, 0.28, 0.54, 0.22);
+    wingShape.quadraticCurveTo(0.46, 0.02, 0.38, -0.05);
+    wingShape.quadraticCurveTo(0.28, 0.04, 0.22, -0.09);
+    wingShape.quadraticCurveTo(0.13, 0.02, 0.0, -0.10);
     wingShape.closePath();
 
     const wingGeo = new THREE.ExtrudeGeometry(wingShape, {
-      depth: 0.032,
+      depth: 0.028,
       bevelEnabled: true,
-      bevelThickness: 0.015,
-      bevelSize: 0.015,
+      bevelThickness: 0.012,
+      bevelSize: 0.012,
       bevelSegments: 3
     });
 
     for (const s of [-1, 1]) {
       const wing = new THREE.Mesh(wingGeo, batMat);
       wing.scale.x = s;
-      wing.position.set(s * 0.14, 0.56, -0.32);
-      wing.rotation.y = -s * 0.38;
+      wing.position.set(s * 0.12, 0.58, -0.04);
+      wing.rotation.set(-0.25, -s * 0.28, s * 0.18);
       wing.castShadow = true;
       batBody.add(wing);
-
-      const sl = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.11, 8, 12), batMat);
-      sl.position.set(s * 0.34, 0.64, 0.07);
-      sl.rotation.set(-0.22, 0, -s * 0.58);
-      batBody.add(sl);
     }
 
-    // Cute plush bat ears on top of head
     const batHead = new THREE.Group();
     for (const s of [-1, 1]) {
       const ear = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.25, 14), batMat);
@@ -1405,31 +1396,34 @@ export class AxolotlModel {
     this.headGroup.add(gogGroup);
     this.accessoryMeshes.set("goggles", gogGroup);
 
-    // 7. Cozy Knitted Scarf (neck)
+    // 7. Cozy Knitted Scarf (snug around neck of four-legged body)
     const scarfGroup = new THREE.Group();
     const scarfMat = new THREE.MeshStandardMaterial({ color: 0xfb7185, roughness: 0.72 });
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.068, 14, 28), scarfMat);
-    ring.rotation.x = Math.PI / 2;
-    ring.position.set(0, 0.80, 0.04);
-    const tail = new THREE.Mesh(new RoundedBoxGeometry(0.11, 0.24, 0.055, 3, 0.022), scarfMat);
-    tail.position.set(0.16, 0.68, 0.25);
-    tail.rotation.z = 0.22;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.245, 0.056, 14, 28), scarfMat);
+    ring.scale.set(1.06, 0.88, 1);
+    ring.position.set(0, 0.43, 0.29);
+    ring.rotation.x = -0.25;
+    const tail = new THREE.Mesh(new RoundedBoxGeometry(0.10, 0.21, 0.05, 3, 0.02), scarfMat);
+    tail.position.set(0.14, 0.30, 0.35);
+    tail.rotation.z = 0.18;
+    tail.rotation.x = -0.2;
     scarfGroup.add(ring, tail);
     scarfGroup.visible = false;
     this.bodyPivot.add(scarfGroup);
     this.accessoryMeshes.set("scarf", scarfGroup);
 
-    // 8. Cute Rounded Backpack (back)
+    // 8. Cute Rounded Backpack (resting neatly on top of horizontal back)
     const packGroup = new THREE.Group();
     const packMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.45 });
-    const packMain = new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.34, 0.18, 4, 0.065), packMat);
+    const packMain = new THREE.Mesh(new RoundedBoxGeometry(0.30, 0.16, 0.30, 4, 0.058), packMat);
     const packPocket = new THREE.Mesh(
-      new RoundedBoxGeometry(0.24, 0.14, 0.07, 4, 0.03),
+      new RoundedBoxGeometry(0.22, 0.06, 0.14, 4, 0.025),
       new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 })
     );
-    packPocket.position.set(0, -0.05, -0.10);
+    packPocket.position.set(0, 0.085, -0.05);
     packGroup.add(packMain, packPocket);
-    packGroup.position.set(0, 0.54, -0.37);
+    packGroup.position.set(0, 0.62, -0.06);
+    packGroup.rotation.x = -0.16;
     packGroup.visible = false;
     this.bodyPivot.add(packGroup);
     this.accessoryMeshes.set("backpack", packGroup);
@@ -1446,7 +1440,7 @@ export class AxolotlModel {
   }
 
   setStage(stage: number): void {
-    const scales = [0.72, 0.78, 0.88, 0.96, 1.04];
+    const scales = [0.76, 0.82, 0.90, 0.98, 1.05];
     this.targetScale = scales[Math.min(scales.length - 1, Math.max(0, stage))];
   }
 
@@ -1501,93 +1495,112 @@ export class AxolotlModel {
       s.sprite.scale.set(sc, sc, 1);
     }
 
-    // Natural eye blinking
+    // Natural eye blinking — open eye group (including white catchlights) hides completely when closed!
     this.blinkTimer -= dt;
     if (this.blinkTimer <= 0 && activeMood !== "sleep") {
       this.blinkDuration = 0.14;
       this.blinkTimer = 2.4 + Math.random() * 2.6;
     }
     if (this.blinkDuration > 0) this.blinkDuration -= dt;
-    const eyesClosed = activeMood === "sleep" || this.blinkDuration > 0;
-    for (const lid of this.eyelids) lid.visible = eyesClosed;
+    const eyesClosed =
+      this.forceBlink !== null ? this.forceBlink : activeMood === "sleep" || this.blinkDuration > 0;
+    for (let i = 0; i < this.eyeOpenGroups.length; i++) {
+      this.eyeOpenGroups[i].visible = !eyesClosed;
+      this.eyeClosedGroups[i].visible = eyesClosed;
+    }
 
-    // Soft gill & tail idle sway
+    // Soft gill & tail idle sway (gently horizontal gills!)
     const gillSpeed = activeMood === "happy" || activeMood === "dance" || activeMood === "swim" ? 7.5 : 2.6;
     this.leftGills.forEach((g, i) => {
-      g.rotation.y = 0.28 + Math.sin(elapsed * gillSpeed + i * 0.5) * 0.12;
+      g.rotation.y = 0.14 + Math.sin(elapsed * gillSpeed + i * 0.5) * 0.09;
     });
     this.rightGills.forEach((g, i) => {
-      g.rotation.y = -0.28 - Math.sin(elapsed * gillSpeed + i * 0.5) * 0.12;
+      g.rotation.y = -0.14 - Math.sin(elapsed * gillSpeed + i * 0.5) * 0.09;
     });
 
     const tailSpeed = activeMood === "walk" || activeMood === "swim" ? 9.5 : activeMood === "happy" ? 11 : 3.2;
     this.tailGroup.rotation.y = Math.sin(elapsed * tailSpeed) * (activeMood === "sleep" ? 0.05 : 0.28);
 
-    // Reset default upright transforms
+    // Reset default four-legged transforms
     this.bodyPivot.position.set(0, 0, 0);
     this.bodyPivot.rotation.set(0, 0, 0);
     this.bodyPivot.scale.set(1, 1, 1);
     this.headGroup.rotation.set(0, 0, 0);
-
-    // Default arm & foot poses
-    this.paws[0].rotation.set(-0.22, 0, 0.58);
-    this.paws[1].rotation.set(-0.22, 0, -0.58);
-    this.paws[2].rotation.set(Math.PI / 2 - 0.18, 0.15, 0);
-    this.paws[3].rotation.set(Math.PI / 2 - 0.18, -0.15, 0);
+    for (const paw of this.paws) paw.rotation.set(0, 0, 0);
 
     if (activeMood === "walk") {
+      // Lively, smooth four-legged diagonal trot (FL+BR together, FR+BL opposite)
       const cycle = elapsed * 10.5;
-      this.bodyPivot.position.y = Math.abs(Math.sin(cycle)) * 0.11;
-      this.bodyPivot.rotation.z = Math.sin(cycle) * 0.09;
-      this.paws[0].rotation.x = -0.22 + Math.sin(cycle) * 0.45;
-      this.paws[1].rotation.x = -0.22 - Math.sin(cycle) * 0.45;
-      this.paws[2].rotation.x = Math.PI / 2 - 0.18 - Math.sin(cycle) * 0.42;
-      this.paws[3].rotation.x = Math.PI / 2 - 0.18 + Math.sin(cycle) * 0.42;
+      const swing = Math.sin(cycle) * 0.48;
+      this.bodyPivot.position.y = Math.abs(Math.sin(cycle)) * 0.065;
+      this.bodyPivot.rotation.z = Math.sin(cycle) * 0.055;
+      this.headGroup.rotation.z = -Math.sin(cycle) * 0.04;
+      this.paws[0].rotation.x = swing;  // front-left
+      this.paws[1].rotation.x = -swing; // front-right
+      this.paws[2].rotation.x = -swing; // back-left
+      this.paws[3].rotation.x = swing;  // back-right
     } else if (activeMood === "swim") {
-      const cycle = elapsed * 6.5;
-      this.bodyPivot.position.y = 0.06 + Math.sin(cycle * 0.6) * 0.07;
-      this.bodyPivot.rotation.x = 0.35 + Math.sin(cycle) * 0.08;
-      this.bodyPivot.rotation.z = Math.sin(cycle * 0.8) * 0.09;
-      this.paws[0].rotation.x = -0.7 + Math.sin(cycle) * 0.55;
-      this.paws[1].rotation.x = -0.7 - Math.sin(cycle) * 0.55;
+      // Happy 4-paw swimming paddle
+      const cycle = elapsed * 7.2;
+      const paddle = Math.sin(cycle) * 0.58;
+      this.bodyPivot.position.y = 0.08 + Math.sin(cycle * 0.6) * 0.06;
+      this.bodyPivot.rotation.x = 0.08 + Math.sin(cycle * 0.5) * 0.06;
+      this.bodyPivot.rotation.z = Math.sin(cycle * 0.8) * 0.07;
+      this.paws[0].rotation.x = 0.4 + paddle;
+      this.paws[1].rotation.x = 0.4 - paddle;
+      this.paws[2].rotation.x = 0.45 - paddle;
+      this.paws[3].rotation.x = 0.45 + paddle;
     } else if (activeMood === "twirl") {
       this.twirlProgress = Math.min(1, this.twirlProgress + dt * 1.35);
       const ease = 1 - Math.pow(1 - this.twirlProgress, 3);
       this.bodyPivot.rotation.y = ease * Math.PI * 2;
       this.bodyPivot.position.y = Math.sin(this.twirlProgress * Math.PI) * 0.22;
-      this.paws[0].rotation.z = 1.05;
-      this.paws[1].rotation.z = -1.05;
+      this.paws[0].rotation.x = -0.35;
+      this.paws[1].rotation.x = -0.35;
+      this.paws[2].rotation.x = 0.35;
+      this.paws[3].rotation.x = 0.35;
     } else if (activeMood === "dig") {
-      this.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 8)) * 0.05;
-      this.headGroup.rotation.x = 0.22 + Math.sin(elapsed * 12) * 0.1;
-      this.paws[0].rotation.x = -0.9 + Math.sin(elapsed * 14) * 0.45;
-      this.paws[1].rotation.x = -0.9 - Math.sin(elapsed * 14) * 0.45;
+      this.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 8)) * 0.035;
+      this.bodyPivot.rotation.x = 0.12;
+      this.headGroup.rotation.x = 0.18 + Math.sin(elapsed * 12) * 0.08;
+      this.paws[0].rotation.x = -0.75 + Math.sin(elapsed * 14) * 0.45;
+      this.paws[1].rotation.x = -0.75 - Math.sin(elapsed * 14) * 0.45;
     } else if (activeMood === "happy") {
-      this.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 8.5)) * 0.19;
+      const hop = Math.abs(Math.sin(elapsed * 8.5));
+      this.bodyPivot.position.y = hop * 0.18;
+      this.bodyPivot.rotation.x = -hop * 0.14;
       this.headGroup.rotation.z = Math.sin(elapsed * 8.5) * 0.12;
-      this.paws[0].rotation.z = 1.15;
-      this.paws[1].rotation.z = -1.15;
+      this.paws[0].rotation.x = -hop * 0.45;
+      this.paws[1].rotation.x = -hop * 0.45;
+      this.paws[2].rotation.x = hop * 0.32;
+      this.paws[3].rotation.x = hop * 0.32;
     } else if (activeMood === "wave") {
-      this.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 6)) * 0.07;
-      this.paws[1].rotation.z = -2.1 + Math.sin(elapsed * 12) * 0.35;
+      this.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 6)) * 0.05;
+      this.bodyPivot.rotation.x = -0.10;
+      this.paws[1].rotation.x = -1.25;
+      this.paws[1].rotation.z = -0.55 + Math.sin(elapsed * 12) * 0.35;
       this.headGroup.rotation.z = Math.sin(elapsed * 4) * 0.1;
     } else if (activeMood === "chomp") {
       this.headGroup.rotation.x = Math.sin(elapsed * 15) * 0.16;
-      this.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 7.5)) * 0.06;
+      this.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 7.5)) * 0.05;
     } else if (activeMood === "dance" || activeMood === "sing") {
-      this.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 7.2)) * 0.15;
-      this.bodyPivot.rotation.z = Math.sin(elapsed * 7.2) * 0.13;
+      const bounce = Math.abs(Math.sin(elapsed * 7.2));
+      this.bodyPivot.position.y = bounce * 0.13;
+      this.bodyPivot.rotation.z = Math.sin(elapsed * 7.2) * 0.11;
       this.headGroup.rotation.y = Math.sin(elapsed * 3.6) * 0.18;
-      this.paws[0].rotation.z = 1.0 + Math.sin(elapsed * 7.2) * 0.35;
-      this.paws[1].rotation.z = -1.0 - Math.sin(elapsed * 7.2) * 0.35;
+      this.paws[0].rotation.x = -0.25 + Math.sin(elapsed * 7.2) * 0.35;
+      this.paws[1].rotation.x = -0.25 - Math.sin(elapsed * 7.2) * 0.35;
     } else if (activeMood === "sleep") {
       const breath = 1 + Math.sin(elapsed * 1.8) * 0.028;
       this.bodyPivot.scale.set(breath, 1 / Math.sqrt(breath), breath);
-      this.bodyPivot.position.y = Math.sin(elapsed * 1.8) * 0.015;
-      this.headGroup.rotation.x = 0.22;
+      this.bodyPivot.position.y = -0.04 + Math.sin(elapsed * 1.8) * 0.012;
+      this.headGroup.rotation.x = 0.24;
       this.headGroup.rotation.z = 0.14;
+      for (const paw of this.paws) paw.rotation.x = 0.22;
     } else {
-      this.bodyPivot.position.y = Math.sin(elapsed * 2.2) * 0.02;
+      // Gentle breathing idle on all four cute paws
+      const breath = Math.sin(elapsed * 2.2);
+      this.bodyPivot.position.y = breath * 0.014;
       this.headGroup.rotation.z = Math.sin(elapsed * 1.4) * 0.03;
     }
   }
